@@ -320,6 +320,10 @@ button {
 .beat.printing { border-left-color: #3d6b8c; }
 .beat.rewriting { border-left-color: #8a4b6b; }
 .beat.errand { border-left-color: #2f6b4a; }
+.beat.announcing { border-left-color: #8a5a2b; }
+.beat.queue { border-left-color: #6b3f6b; }
+.beat.ideas { border-left-color: #3d6b8c; }
+.beat.critique { border-left-color: #8d2e2e; }
 .beat.done { border-left-color: var(--pine); background: #f3f8f2; }
 
 .when {
@@ -376,6 +380,10 @@ button {
 .badge.throttle { color: #3d6b8c; background: rgba(61, 107, 140, 0.1); }
 .badge.debounce { color: #8a4b6b; background: rgba(138, 75, 107, 0.1); }
 .badge.concurrency { color: #2f6b4a; background: rgba(47, 107, 74, 0.1); }
+.badge.fanout { color: #8a5a2b; background: rgba(138, 90, 43, 0.1); }
+.badge.priority { color: #6b3f6b; background: rgba(107, 63, 107, 0.1); }
+.badge.batch { color: #3d6b8c; background: rgba(61, 107, 140, 0.1); }
+.badge.eval { color: var(--red); background: rgba(141, 46, 46, 0.08); }
 
 .detail {
   margin: 4px 0 0;

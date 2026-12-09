@@ -6,15 +6,19 @@ import {
   ZERO_METERS,
   type Meters,
 } from "@/inngest/channel";
+import { critiqueCard, evaluateCritique, LOCAL_MODEL } from "@/inngest/critic";
 import { inngest } from "@/inngest/client";
 import { daveVPenCo } from "@/inngest/functions/dave-v-pen-co";
 import { oilPortrait } from "@/inngest/functions/oil-portrait";
 import { notifyDavesLawyer } from "@/inngest/lawyer";
 import { runQuest } from "@/inngest/quest";
 import {
+  cardAnnounced,
   cardLineFor,
   daveStarted,
+  draftQueued,
   errandRequested,
+  ideaAdded,
   FINISH_QUESTS,
   greetingCommitted,
   PORTRAIT_HOURS,
@@ -400,15 +404,134 @@ export const daveMakesCard = inngest.createFunction(
     );
     await step.sleep("parking-lot-hours", sleepMs(6));
 
-    // ---------------------------------------------------------------------
-    // TODO(later batches): primitives 9–12, still after the side quests and
-    // before Dave panic-finishes the card.
-    //
-    // 9. Fan-out — depositions of the cat, the barista, and the pen.
-    // 10. Priority — if Grandma calls, her card goes first.
-    // 11. Batch — legal paperwork filed in one stack.
-    // 12. Agent evals — a local art critic scores the card. No paid model API.
-    // ---------------------------------------------------------------------
+    // PRIMITIVE 9 — Fan-out. One announcement, three independent functions.
+    const note = greeting ?? "a card that is mostly ink and confidence";
+    await step.realtime.publish(
+      "announce-the-card",
+      channel.timeline,
+      timelineEntry({
+        id: "announce-the-card",
+        emoji: "📣",
+        title: "Dave announces the card.",
+        detail:
+          "One event, card/dave.announced. The group chat, the HOA newsletter, and Grandma's neighbor each have their own function, and none of them asked for this.",
+        primitive: "fan-out",
+        meters,
+        phase: "announcing",
+      }),
+    );
+    await step.sendEvent(
+      "fan-out-the-announcement",
+      cardAnnounced.create({ sessionId, note }, { id: `announce-${sessionId}` }),
+    );
+
+    // PRIMITIVE 10 — Priority. Grandma's rank jumps Dave's 40th draft.
+    const drafts = [
+      { label: "Dave's 38th draft", rank: 20 },
+      { label: "Dave's 39th draft", rank: 0 },
+      { label: "Dave's 40th draft", rank: -80 },
+      { label: "Grandma's request", rank: 600 },
+    ];
+    await step.realtime.publish(
+      "open-the-draft-queue",
+      channel.timeline,
+      timelineEntry({
+        id: "open-the-draft-queue",
+        emoji: "📥",
+        title: "Dave files three drafts, and then Grandma calls.",
+        detail:
+          "priority.run reads event.data.rank. Grandma is 600. The 40th draft is -80. One job runs at a time, so the order they start is the queue.",
+        primitive: "priority",
+        meters,
+        phase: "queue",
+      }),
+    );
+    await step.sendEvent(
+      "file-the-drafts",
+      drafts.map((draft) =>
+        draftQueued.create(
+          { sessionId, label: draft.label, rank: draft.rank },
+          {
+            id: `draft-${sessionId}-${draft.label.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`,
+          },
+        ),
+      ),
+    );
+
+    // PRIMITIVE 11 — Batching. Five ideas, a tray of three, then a timeout.
+    const ideas = [
+      "a second pumpkin",
+      "the cat's paw print",
+      "an apology to the pen",
+      "glitter in the envelope",
+      "a coupon for $3.50",
+    ];
+    await step.realtime.publish(
+      "spill-the-ideas",
+      channel.timeline,
+      timelineEntry({
+        id: "spill-the-ideas",
+        emoji: "💡",
+        title: "Dave has one more idea. Then four more.",
+        detail:
+          "batchEvents keeps them until there are 3, or until 4 seconds pass. The timeline will say how big each stack was.",
+        primitive: "batch",
+        meters,
+        phase: "ideas",
+      }),
+    );
+    await step.sendEvent(
+      "send-the-ideas",
+      ideas.map((idea, index) =>
+        ideaAdded.create(
+          { sessionId, idea },
+          { id: `idea-${sessionId}-${index + 1}` },
+        ),
+      ),
+    );
+
+    await step.sleep("let-the-queue-and-the-tray-settle", sleepMs(6));
+
+    // PRIMITIVE 12 — Local fake critic, then an eval of that critic.
+    // No model API. The same card always gets the same numbers.
+    const critique = await step.run("local-art-critic", () => critiqueCard(greeting));
+    const evaluation = await step.run("eval-the-critic", () => evaluateCritique(critique));
+    const beforeCritic = meters.cardProgress;
+    const afterCritic = advance(meters, 1, 2);
+    meters = await step.run("survive-the-critique", () => afterCritic);
+
+    await step.realtime.publish(
+      "critic-speaks",
+      channel.timeline,
+      timelineEntry({
+        id: "critic-speaks",
+        emoji: "🧐",
+        title: `The local fake critic says ${critique.verdict}.`,
+        detail: `${LOCAL_MODEL}, no API key, no network. ${critique.comment}`,
+        primitive: "eval",
+        meters,
+        hoursDelta: 1,
+        progressDelta: meters.cardProgress - beforeCritic,
+        phase: "critique",
+      }),
+    );
+    await step.realtime.publish(
+      "eval-scores-the-critic",
+      channel.timeline,
+      timelineEntry({
+        id: "eval-scores-the-critic",
+        emoji: evaluation.pass ? "🧪" : "📉",
+        title: evaluation.pass
+          ? `Eval of the critic: ${evaluation.passed}/${evaluation.total} checks passed.`
+          : `Eval of the critic failed ${evaluation.total - evaluation.passed} check(s).`,
+        detail: evaluation.checks
+          .map((check) => `${check.ok ? "pass" : "fail"}: ${check.name}`)
+          .join(". "),
+        primitive: "eval",
+        meters,
+        phase: "critique",
+      }),
+    );
 
     for (const quest of FINISH_QUESTS) {
       meters = await runQuest({

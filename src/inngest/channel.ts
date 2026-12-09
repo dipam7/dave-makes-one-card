@@ -16,6 +16,10 @@ export const primitiveSchema = z.enum([
   "throttle",
   "debounce",
   "concurrency",
+  "fan-out",
+  "priority",
+  "batch",
+  "eval",
 ]);
 
 export const phaseSchema = z.enum([
@@ -28,6 +32,10 @@ export const phaseSchema = z.enum([
   "printing",
   "rewriting",
   "errand",
+  "announcing",
+  "queue",
+  "ideas",
+  "critique",
   "finishing",
   "done",
   "failed",

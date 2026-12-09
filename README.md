@@ -26,7 +26,7 @@ In a second terminal, point the Inngest Dev Server at the app:
 npx inngest-cli@latest dev -u http://localhost:3000/api/inngest
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the card**. That creates a session and sends `card/dave.started`. The live timeline follows the side quests. When the jury is out, send them back, or wait two real minutes for a mistrial. After the lawsuit he sits for a portrait (**Dave walks out** cancels it), rewrites the greeting (only the last click sticks), spams a throttled print shop, and queues errands at one store. The Dev Server UI is at [http://localhost:8288](http://localhost:8288). `?sabotage=1` fails the run on purpose so `onFailure` can call Dave's lawyer.
+Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the card**. That creates a session and sends `card/dave.started`. The live timeline follows the side quests. When the jury is out, send them back, or wait two real minutes for a mistrial. After the lawsuit he sits for a portrait (**Dave walks out** cancels it), rewrites the greeting (only the last click sticks), spams a throttled print shop, and queues errands at one store. Then he announces the card, files drafts Grandma can cut in front of, spills ideas into batches, and survives a local fake critic. The Dev Server UI is at [http://localhost:8288](http://localhost:8288). `?sabotage=1` fails the run on purpose so `onFailure` can call Dave's lawyer.
 
 ## 12-primitive mapping
 
@@ -40,12 +40,12 @@ Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the 
 | 6 | Throttling | The print shop runs one of Dave's reprints every ten seconds (a few a minute) and queues the rest. | Done. `src/inngest/functions/print-shop.ts`. |
 | 7 | Debounce | **Rewrite greeting** fires drafts. Only the last quiet one is committed. | Done. `src/inngest/functions/greeting.ts`. Button in `src/components/card-studio.tsx`. Event from `src/app/api/card/greeting/route.ts`. |
 | 8 | Concurrency key | One Dave errand per store. Quill & Panic queues. The bakery does not. | Done. `src/inngest/functions/errands.ts`. |
-| 9 | Fan-out | Depositions sent to every witness at once (the cat, the barista, the pen). | Planned |
-| 10 | Priority | Grandma's card goes first. | Planned |
-| 11 | Batching | Legal paperwork filed in one stack. | Planned |
-| 12 | Agent evals | A fake AI art critic scores the failed print vs. the portrait. | Planned |
+| 9 | Fan-out | One `card/dave.announced` event. The group chat, the HOA newsletter, and Grandma's neighbor each react in their own function. | Done. `src/inngest/functions/announce.ts`. |
+| 10 | Priority | `priority.run` on `event.data.rank`. Grandma (600) jumps Dave's 40th draft (-80). One job at a time, so the start order is the queue. | Done. `src/inngest/functions/draft-queue.ts`. |
+| 11 | Batching | "One more idea" events batch at 3, or after 4 seconds. The timeline says the batch size. | Done. `src/inngest/functions/ideas.ts`. |
+| 12 | Agent evals | A deterministic local critic (`dave-local-fake-v1`) scores the card. A second step scores that critic against a rubric. No model API and no key. | Done. `src/inngest/critic.ts`, called from `src/inngest/functions/dave-makes-card.ts`. |
 
-Rows 9–12 are still planned. The hook is the `TODO(later batches)` comment in `src/inngest/functions/dave-makes-card.ts`, after these side quests and before Dave finishes the card.
+All twelve are in the card. The critic is a local function, not a hosted model.
 
 ## Live timeline
 

@@ -65,6 +65,28 @@ export const greetingCommitted = eventType("card/greeting.committed", {
   }),
 });
 
+export const cardAnnounced = eventType("card/dave.announced", {
+  schema: z.object({
+    sessionId: z.string().min(1),
+    note: z.string().min(1),
+  }),
+});
+
+export const draftQueued = eventType("card/draft.queued", {
+  schema: z.object({
+    sessionId: z.string().min(1),
+    label: z.string().min(1),
+    rank: z.number().int().min(-600).max(600),
+  }),
+});
+
+export const ideaAdded = eventType("card/idea.added", {
+  schema: z.object({
+    sessionId: z.string().min(1),
+    idea: z.string().min(1),
+  }),
+});
+
 export const errandRequested = eventType("errand/store.visited", {
   schema: z.object({
     sessionId: z.string().min(1),
