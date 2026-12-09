@@ -15,6 +15,26 @@ export function sleepMs(hours: number): number {
   return Math.round(hours * DAVE_HOUR_MS);
 }
 
+/**
+ * Side-quest functions run after the card workflow has already burned hours.
+ * They carry the narrative hour from when the work was handed off, plus the
+ * Dave-hours that pass before the function actually publishes.
+ */
+export function hoursAtPublish(hoursWasted: number, sentAt: number): number {
+  const base = Number.isFinite(hoursWasted) && hoursWasted >= 0 ? Math.round(hoursWasted) : 0;
+  if (!Number.isFinite(sentAt) || sentAt <= 0) return base;
+  const elapsedMs = Date.now() - sentAt;
+  if (elapsedMs < 0 || elapsedMs > 30 * 60 * 1000) return base;
+  return base + Math.round(elapsedMs / DAVE_HOUR_MS);
+}
+
+export function sideQuestMeters(clock: { hoursWasted: number; sentAt: number }) {
+  return {
+    hoursWasted: hoursAtPublish(clock.hoursWasted, clock.sentAt),
+    cardProgress: 0,
+  };
+}
+
 export const daveStarted = eventType("card/dave.started", {
   schema: z.object({
     sessionId: z.string().min(1),
@@ -43,11 +63,17 @@ export const portraitInput = z.object({
 
 export const portraitTrigger = invoke(portraitInput);
 
+const handedOff = {
+  hoursWasted: z.number().nonnegative(),
+  sentAt: z.number().positive(),
+};
+
 export const reprintRequested = eventType("print/reprint.requested", {
   schema: z.object({
     sessionId: z.string().min(1),
     copy: z.number().int().positive(),
     total: z.number().int().positive(),
+    ...handedOff,
   }),
 });
 
@@ -55,6 +81,7 @@ export const greetingRewritten = eventType("card/greeting.rewritten", {
   schema: z.object({
     sessionId: z.string().min(1),
     draft: z.string().min(1),
+    ...handedOff,
   }),
 });
 
@@ -69,6 +96,7 @@ export const cardAnnounced = eventType("card/dave.announced", {
   schema: z.object({
     sessionId: z.string().min(1),
     note: z.string().min(1),
+    ...handedOff,
   }),
 });
 
@@ -77,6 +105,7 @@ export const draftQueued = eventType("card/draft.queued", {
     sessionId: z.string().min(1),
     label: z.string().min(1),
     rank: z.number().int().min(-600).max(600),
+    ...handedOff,
   }),
 });
 
@@ -84,6 +113,7 @@ export const ideaAdded = eventType("card/idea.added", {
   schema: z.object({
     sessionId: z.string().min(1),
     idea: z.string().min(1),
+    ...handedOff,
   }),
 });
 
@@ -93,6 +123,7 @@ export const errandRequested = eventType("errand/store.visited", {
     store: z.string().min(1),
     item: z.string().min(1),
     emoji: z.string().min(1),
+    ...handedOff,
   }),
 });
 

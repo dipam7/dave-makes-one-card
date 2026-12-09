@@ -1,7 +1,7 @@
-import { cardChannel, timelineEntry, ZERO_METERS } from "@/inngest/channel";
+import { cardChannel, timelineEntry } from "@/inngest/channel";
 import { inngest } from "@/inngest/client";
 import { notifyDavesLawyer } from "@/inngest/lawyer";
-import { cardAnnounced, sleepMs } from "@/inngest/story";
+import { cardAnnounced, sideQuestMeters, sleepMs } from "@/inngest/story";
 
 /**
  * PRIMITIVE 9 — Fan-out.
@@ -61,7 +61,7 @@ function hearTheAnnouncement(listener: (typeof audience)[number]) {
           title: listener.title,
           detail: listener.detail(note),
           primitive: "fan-out",
-          meters: ZERO_METERS,
+          meters: sideQuestMeters(event.data),
           phase: "announcing",
           preserveCounters: true,
         }),

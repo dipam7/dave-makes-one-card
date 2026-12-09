@@ -335,11 +335,15 @@ export const daveMakesCard = inngest.createFunction(
       }),
     );
 
+    const printClock = await step.run("clock-the-print-shop", () => ({
+      hoursWasted: meters.hoursWasted,
+      sentAt: Date.now(),
+    }));
     await step.sendEvent(
       "spam-the-print-shop",
       Array.from({ length: PRINT_COPIES }, (_, index) =>
         reprintRequested.create(
-          { sessionId, copy: index + 1, total: PRINT_COPIES },
+          { sessionId, copy: index + 1, total: PRINT_COPIES, ...printClock },
           { id: `reprint-${sessionId}-${index + 1}` },
         ),
       ),
@@ -369,12 +373,16 @@ export const daveMakesCard = inngest.createFunction(
       }),
     );
 
+    const errandClock = await step.run("clock-the-errands", () => ({
+      hoursWasted: meters.hoursWasted,
+      sentAt: Date.now(),
+    }));
     for (const errand of errands) {
       const slug = errand.item.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
       await step.sendEvent(
         `dispatch-${slug}`,
         errandRequested.create(
-          { sessionId, ...errand },
+          { sessionId, ...errand, ...errandClock },
           { id: `errand-${sessionId}-${slug}` },
         ),
       );
@@ -420,9 +428,16 @@ export const daveMakesCard = inngest.createFunction(
         phase: "announcing",
       }),
     );
+    const announceClock = await step.run("clock-the-announcement", () => ({
+      hoursWasted: meters.hoursWasted,
+      sentAt: Date.now(),
+    }));
     await step.sendEvent(
       "fan-out-the-announcement",
-      cardAnnounced.create({ sessionId, note }, { id: `announce-${sessionId}` }),
+      cardAnnounced.create(
+        { sessionId, note, ...announceClock },
+        { id: `announce-${sessionId}` },
+      ),
     );
 
     // PRIMITIVE 10 — Priority. Grandma's rank jumps Dave's 40th draft.
@@ -446,11 +461,15 @@ export const daveMakesCard = inngest.createFunction(
         phase: "queue",
       }),
     );
+    const draftClock = await step.run("clock-the-draft-queue", () => ({
+      hoursWasted: meters.hoursWasted,
+      sentAt: Date.now(),
+    }));
     await step.sendEvent(
       "file-the-drafts",
       drafts.map((draft) =>
         draftQueued.create(
-          { sessionId, label: draft.label, rank: draft.rank },
+          { sessionId, label: draft.label, rank: draft.rank, ...draftClock },
           {
             id: `draft-${sessionId}-${draft.label.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`,
           },
@@ -480,11 +499,15 @@ export const daveMakesCard = inngest.createFunction(
         phase: "ideas",
       }),
     );
+    const ideaClock = await step.run("clock-the-ideas", () => ({
+      hoursWasted: meters.hoursWasted,
+      sentAt: Date.now(),
+    }));
     await step.sendEvent(
       "send-the-ideas",
       ideas.map((idea, index) =>
         ideaAdded.create(
-          { sessionId, idea },
+          { sessionId, idea, ...ideaClock },
           { id: `idea-${sessionId}-${index + 1}` },
         ),
       ),

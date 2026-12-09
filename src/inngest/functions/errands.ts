@@ -1,7 +1,7 @@
-import { cardChannel, timelineEntry, ZERO_METERS } from "@/inngest/channel";
+import { cardChannel, timelineEntry } from "@/inngest/channel";
 import { inngest } from "@/inngest/client";
 import { notifyDavesLawyer } from "@/inngest/lawyer";
-import { errandRequested, sleepMs } from "@/inngest/story";
+import { errandRequested, sideQuestMeters, sleepMs } from "@/inngest/story";
 
 /**
  * PRIMITIVE 8 — Concurrency key.
@@ -39,7 +39,7 @@ export const storeErrand = inngest.createFunction(
         detail:
           "concurrency allows one Dave per store. If another errand is already in this shop, this one waited at the door.",
         primitive: "concurrency",
-        meters: ZERO_METERS,
+        meters: sideQuestMeters(event.data),
         phase: "errand",
         preserveCounters: true,
       }),
@@ -56,7 +56,7 @@ export const storeErrand = inngest.createFunction(
         title: `Dave leaves ${store} with ${item}.`,
         detail: "The door is free. The next Dave, who is also Dave, may enter.",
         primitive: "concurrency",
-        meters: ZERO_METERS,
+        meters: sideQuestMeters(event.data),
         hoursDelta: 1,
         phase: "errand",
         preserveCounters: true,

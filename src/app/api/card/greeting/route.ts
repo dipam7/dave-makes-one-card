@@ -17,6 +17,8 @@ export async function POST(request: Request) {
 
   const sessionId = (body as { sessionId?: unknown }).sessionId;
   const draft = (body as { draft?: unknown }).draft;
+  const hoursWasted = (body as { hoursWasted?: unknown }).hoursWasted;
+  const sentAt = (body as { sentAt?: unknown }).sentAt;
 
   if (!isSessionId(sessionId)) {
     return Response.json({ error: "Which card is he rewriting?" }, { status: 400 });
@@ -29,8 +31,18 @@ export async function POST(request: Request) {
     );
   }
 
+  if (typeof hoursWasted !== "number" || !Number.isFinite(hoursWasted) || hoursWasted < 0) {
+    return Response.json({ error: "The draft forgot what time it is." }, { status: 400 });
+  }
+
+  if (typeof sentAt !== "number" || !Number.isFinite(sentAt) || sentAt <= 0) {
+    return Response.json({ error: "The draft forgot when it was written." }, { status: 400 });
+  }
+
   try {
-    await inngest.send(greetingRewritten.create({ sessionId, draft }));
+    await inngest.send(
+      greetingRewritten.create({ sessionId, draft, hoursWasted, sentAt }),
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to rewrite.";
     return Response.json({ ok: false, error: message }, { status: 502 });

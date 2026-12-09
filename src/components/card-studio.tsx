@@ -181,7 +181,7 @@ function LiveSession({
     try {
       await postCard(
         "/api/card/greeting",
-        { sessionId, draft },
+        greetingRequest(sessionId, draft, counters.hours),
         "The sentence would not leave his hand.",
       );
       setLatestDraft(draft);
@@ -485,9 +485,13 @@ function badgeClass(primitive: TimelineEntry["primitive"]): string {
   }
 }
 
+function greetingRequest(sessionId: string, draft: string, hoursWasted: number) {
+  return { sessionId, draft, hoursWasted, sentAt: Date.now() };
+}
+
 async function postCard(
   path: string,
-  body: Record<string, string>,
+  body: Record<string, string | number>,
   fallback: string,
 ): Promise<void> {
   const response = await fetch(path, {

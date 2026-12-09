@@ -137,14 +137,14 @@ export function sessionIdFromFailure(event: {
 }
 
 /** Shown when a function actually fails and onFailure runs. */
-export function lawyerNotifiedEntry(message: string): TimelineEntry {
+export function lawyerNotifiedEntry(message: string, hoursWasted = 0): TimelineEntry {
   return timelineEntry({
     id: "daves-lawyer-notified",
     emoji: "⚖️",
     title: "Dave's lawyer has been notified",
     detail: `He was halfway through deposing a stapler, but he cleared his calendar. The filing says: "${message}"`,
     primitive: "onFailure",
-    meters: ZERO_METERS,
+    meters: { hoursWasted, cardProgress: 0 },
     phase: "failed",
     preserveCounters: true,
   });

@@ -1,12 +1,14 @@
 import { z } from "zod";
-import { cardChannel, timelineEntry, ZERO_METERS } from "@/inngest/channel";
+import { cardChannel, timelineEntry } from "@/inngest/channel";
 import { inngest } from "@/inngest/client";
 import { notifyDavesLawyer } from "@/inngest/lawyer";
-import { ideaAdded } from "@/inngest/story";
+import { ideaAdded, sideQuestMeters } from "@/inngest/story";
 
 const ideaSchema = z.object({
   sessionId: z.string().min(1),
   idea: z.string().min(1),
+  hoursWasted: z.number().nonnegative(),
+  sentAt: z.number().positive(),
 });
 
 /**
@@ -54,7 +56,10 @@ export const ideaBatch = inngest.createFunction(
         title: `A batch of ${ideas.length} ideas lands.`,
         detail: `batchEvents held them until the tray filled or the timeout fired. In this stack: ${listed}`,
         primitive: "batch",
-        meters: ZERO_METERS,
+        meters: sideQuestMeters({
+          hoursWasted: ideas[0]?.hoursWasted ?? 0,
+          sentAt: Math.min(...ideas.map((idea) => idea.sentAt)),
+        }),
         phase: "ideas",
         preserveCounters: true,
       }),

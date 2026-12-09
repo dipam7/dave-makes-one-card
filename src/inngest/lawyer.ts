@@ -5,6 +5,7 @@ import {
 } from "@/inngest/channel";
 import type { inngest } from "@/inngest/client";
 import type { GetStepTools } from "inngest";
+import { hoursAtPublish } from "@/inngest/story";
 
 type Step = GetStepTools<typeof inngest>;
 
@@ -33,9 +34,19 @@ export async function notifyDavesLawyer(args: {
   const sessionId = sessionIdFromFailure(args.event);
   if (!sessionId) return;
 
+  const data = args.event.data?.event?.data;
+  const clock =
+    data && typeof data === "object"
+      ? (data as { hoursWasted?: unknown; sentAt?: unknown })
+      : {};
+  const hours =
+    typeof clock.hoursWasted === "number" && typeof clock.sentAt === "number"
+      ? hoursAtPublish(clock.hoursWasted, clock.sentAt)
+      : 0;
+
   await args.step.realtime.publish(
     "daves-lawyer-notified",
     cardChannel({ sessionId }).timeline,
-    lawyerNotifiedEntry(args.error.message),
+    lawyerNotifiedEntry(args.error.message, hours),
   );
 }
