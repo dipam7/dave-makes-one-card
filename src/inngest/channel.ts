@@ -12,6 +12,10 @@ export const primitiveSchema = z.enum([
   "step.invoke",
   "step.waitForEvent",
   "onFailure",
+  "cancelOn",
+  "throttle",
+  "debounce",
+  "concurrency",
 ]);
 
 export const phaseSchema = z.enum([
@@ -20,6 +24,10 @@ export const phaseSchema = z.enum([
   "suing",
   "awaiting-jury",
   "verdict",
+  "sitting",
+  "printing",
+  "rewriting",
+  "errand",
   "finishing",
   "done",
   "failed",
@@ -37,6 +45,8 @@ export const timelineEntrySchema = z.object({
   progressDelta: z.number(),
   phase: phaseSchema,
   awaitingJury: z.boolean(),
+  awaitingWalkout: z.boolean(),
+  awaitingRewrite: z.boolean(),
   preserveCounters: z.boolean(),
   cardLine: z.string(),
 });
@@ -81,6 +91,8 @@ export function timelineEntry(input: {
   progressDelta?: number;
   phase: StoryPhase;
   awaitingJury?: boolean;
+  awaitingWalkout?: boolean;
+  awaitingRewrite?: boolean;
   preserveCounters?: boolean;
   cardLine?: string;
 }): TimelineEntry {
@@ -96,6 +108,8 @@ export function timelineEntry(input: {
     progressDelta: input.progressDelta ?? 0,
     phase: input.phase,
     awaitingJury: input.awaitingJury ?? false,
+    awaitingWalkout: input.awaitingWalkout ?? false,
+    awaitingRewrite: input.awaitingRewrite ?? false,
     preserveCounters: input.preserveCounters ?? false,
     cardLine: input.cardLine ?? "",
   };

@@ -4,6 +4,7 @@ import { useRealtime } from "inngest/react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cardChannel, type TimelineEntry } from "@/inngest/channel";
+import { GREETING_DRAFTS, type GreetingDraft } from "@/lib/greeting-drafts";
 
 const TOPICS = ["timeline"] as const;
 
@@ -104,6 +105,12 @@ function LiveSession({
   const [juryError, setJuryError] = useState<string | null>(null);
   const [sendingVerdict, setSendingVerdict] = useState(false);
   const [verdictSent, setVerdictSent] = useState(false);
+  const [walkError, setWalkError] = useState<string | null>(null);
+  const [walkingOut, setWalkingOut] = useState(false);
+  const [walkedOut, setWalkedOut] = useState(false);
+  const [rewriteError, setRewriteError] = useState<string | null>(null);
+  const [sendingDraft, setSendingDraft] = useState(false);
+  const [latestDraft, setLatestDraft] = useState<string | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
 
   const channel = useMemo(() => cardChannel({ sessionId }), [sessionId]);
@@ -123,6 +130,8 @@ function LiveSession({
   const cardLine = [...entries].reverse().find((entry) => entry.cardLine)?.cardLine ?? "";
   const finished = entries.some((entry) => entry.phase === "done");
   const awaitingJury = latest?.awaitingJury === true && !verdictSent;
+  const awaitingWalkout = latest?.awaitingWalkout === true && !walkedOut;
+  const awaitingRewrite = latest?.awaitingRewrite === true;
 
   useEffect(() => {
     if (connectionStatus !== "open" || posted.current) return;
@@ -153,21 +162,43 @@ function LiveSession({
     list.scrollTop = list.scrollHeight;
   }, [entries.length]);
 
+  async function walkOut() {
+    setWalkingOut(true);
+    setWalkError(null);
+    try {
+      await postCard("/api/card/walk-out", { sessionId }, "Dave could not find the door.");
+      setWalkedOut(true);
+    } catch (cause) {
+      setWalkError(cause instanceof Error ? cause.message : "Dave could not find the door.");
+    } finally {
+      setWalkingOut(false);
+    }
+  }
+
+  async function rewriteGreeting(draft: GreetingDraft) {
+    setSendingDraft(true);
+    setRewriteError(null);
+    try {
+      await postCard(
+        "/api/card/greeting",
+        { sessionId, draft },
+        "The sentence would not leave his hand.",
+      );
+      setLatestDraft(draft);
+    } catch (cause) {
+      setRewriteError(
+        cause instanceof Error ? cause.message : "The sentence would not leave his hand.",
+      );
+    } finally {
+      setSendingDraft(false);
+    }
+  }
+
   async function returnVerdict(verdict: Verdict) {
     setSendingVerdict(true);
     setJuryError(null);
     try {
-      const response = await fetch("/api/card/jury", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId, verdict }),
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        throw new Error(body?.error ?? "The bailiff tripped.");
-      }
+      await postCard("/api/card/jury", { sessionId, verdict }, "The bailiff tripped.");
       setVerdictSent(true);
     } catch (cause) {
       setJuryError(cause instanceof Error ? cause.message : "The bailiff tripped.");
@@ -253,11 +284,59 @@ function LiveSession({
             </div>
           ) : null}
 
+          {awaitingWalkout ? (
+            <div className="prompt portrait">
+              <h2>The painter is working.</h2>
+              <p>
+                Five Dave-hours in the chair, which is ten real seconds. Dave
+                can walk out. The painting will not be finished. The eye will.
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="choice"
+                  disabled={walkingOut}
+                  onClick={() => void walkOut()}
+                >
+                  Dave walks out
+                </button>
+              </div>
+              {walkError ? <p className="error">{walkError}</p> : null}
+            </div>
+          ) : null}
+
+          {awaitingRewrite ? (
+            <div className="prompt rewrite">
+              <h2>Rewrite the greeting.</h2>
+              <p>
+                Click as many as you like. Debounce keeps only the last one,
+                after four quiet seconds. The others are discarded with feeling.
+              </p>
+              <div className="actions">
+                {GREETING_DRAFTS.map((draftOption) => (
+                  <button
+                    key={draftOption}
+                    type="button"
+                    className="choice"
+                    disabled={sendingDraft}
+                    onClick={() => void rewriteGreeting(draftOption)}
+                  >
+                    {draftOption}
+                  </button>
+                ))}
+              </div>
+              {latestDraft ? (
+                <p className="note">Latest click, not yet committed: {latestDraft}</p>
+              ) : null}
+              {rewriteError ? <p className="error">{rewriteError}</p> : null}
+            </div>
+          ) : null}
+
           {entries.length === 0 ? (
             <p className="empty">
               {connectionStatus === "open"
                 ? "Dave is clearing his throat."
-                : "Opening the live timeline. If this sits here, start the Inngest dev server with pnpm dev:inngest."}
+                : "Opening the live timeline. If this sits here, the Inngest dev server is not running."}
             </p>
           ) : (
             <>
@@ -385,8 +464,32 @@ function badgeClass(primitive: TimelineEntry["primitive"]): string {
       return "invoke";
     case "step.waitForEvent":
       return "wait";
+    case "cancelOn":
+      return "cancel";
+    case "throttle":
+      return "throttle";
+    case "debounce":
+      return "debounce";
+    case "concurrency":
+      return "concurrency";
     default:
       return "";
+  }
+}
+
+async function postCard(
+  path: string,
+  body: Record<string, string>,
+  fallback: string,
+): Promise<void> {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(payload?.error ?? fallback);
   }
 }
 

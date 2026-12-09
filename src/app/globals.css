@@ -316,6 +316,10 @@ button {
 .beat.awaiting-jury { border-left-color: var(--sea); }
 .beat.verdict { border-left-color: var(--pine); }
 .beat.finishing { border-left-color: #b85c38; }
+.beat.sitting { border-left-color: #8d5a2b; }
+.beat.printing { border-left-color: #3d6b8c; }
+.beat.rewriting { border-left-color: #8a4b6b; }
+.beat.errand { border-left-color: #2f6b4a; }
 .beat.done { border-left-color: var(--pine); background: #f3f8f2; }
 
 .when {
@@ -368,6 +372,10 @@ button {
 .badge.failure { color: var(--red); background: rgba(141, 46, 46, 0.08); }
 .badge.invoke { color: #6d4c7d; background: rgba(109, 76, 125, 0.08); }
 .badge.wait { color: var(--sea); background: rgba(29, 78, 104, 0.08); }
+.badge.cancel { color: #8d5a2b; background: rgba(141, 90, 43, 0.1); }
+.badge.throttle { color: #3d6b8c; background: rgba(61, 107, 140, 0.1); }
+.badge.debounce { color: #8a4b6b; background: rgba(138, 75, 107, 0.1); }
+.badge.concurrency { color: #2f6b4a; background: rgba(47, 107, 74, 0.1); }
 
 .detail {
   margin: 4px 0 0;
@@ -444,9 +452,27 @@ button:disabled {
   font-weight: 560;
 }
 
-.jury p {
+.jury p,
+.prompt p {
   margin: 0 0 12px;
 }
+
+.prompt {
+  margin-bottom: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(36, 25, 16, 0.12);
+}
+
+.prompt h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 560;
+}
+
+.prompt.portrait { background: #f6efe4; }
+.prompt.rewrite { background: #f8eef3; }
 
 .note,
 .error {

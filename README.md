@@ -26,7 +26,7 @@ In a second terminal, point the Inngest Dev Server at the app:
 npx inngest-cli@latest dev -u http://localhost:3000/api/inngest
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the card**. That creates a session and sends `card/dave.started`. The live timeline follows the side quests. When the jury is out, send them back, or wait two real minutes for a mistrial. The Dev Server UI is at [http://localhost:8288](http://localhost:8288). `?sabotage=1` fails the run on purpose so `onFailure` can call Dave's lawyer.
+Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the card**. That creates a session and sends `card/dave.started`. The live timeline follows the side quests. When the jury is out, send them back, or wait two real minutes for a mistrial. After the lawsuit he sits for a portrait (**Dave walks out** cancels it), rewrites the greeting (only the last click sticks), spams a throttled print shop, and queues errands at one store. The Dev Server UI is at [http://localhost:8288](http://localhost:8288). `?sabotage=1` fails the run on purpose so `onFailure` can call Dave's lawyer.
 
 ## 12-primitive mapping
 
@@ -36,16 +36,16 @@ Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the 
 | 2 | Fail fast | The pen leaks ink (`NonRetriableError` + `onFailure`), which leads to the lawsuit. | Done. Caught in `src/inngest/functions/dave-makes-card.ts`. Lawyer notice in `src/inngest/lawyer.ts`, wired from both functions. |
 | 3 | Invoke | A "Dave v. Pen Co." lawsuit child workflow (hire lawyer, file, discovery). | Done. `dave-makes-card` invokes `dave-v-pen-co`. |
 | 4 | `waitForEvent` | The lawsuit waits for a jury verdict event ("Jury returns" button). | Done. Pause in `src/inngest/functions/dave-v-pen-co.ts`. Buttons in `src/components/card-studio.tsx`. Event from `src/app/api/card/jury/route.ts`. |
-| 5 | Sleep and cancel | A 5-hour oil-portrait sitting, cancelled by "Dave gets up for snacks" (`cancelOn`). | Planned |
-| 6 | Concurrency key | The lawyer handles one case per client. | Planned |
-| 7 | Throttling | The printer allows only a couple of reprints a minute. | Planned |
-| 8 | Debounce | Dave obsessively refreshes the court website; only the last refresh counts. | Planned |
+| 5 | Sleep and cancel | Dave sits five Dave-hours for an oil painter. **Dave walks out** cancels it with `cancelOn`. | Done. `src/inngest/functions/oil-portrait.ts`, invoked from `src/inngest/functions/dave-makes-card.ts`. Button in `src/components/card-studio.tsx`. Event from `src/app/api/card/walk-out/route.ts`. |
+| 6 | Throttling | The print shop runs one of Dave's reprints every ten seconds (a few a minute) and queues the rest. | Done. `src/inngest/functions/print-shop.ts`. |
+| 7 | Debounce | **Rewrite greeting** fires drafts. Only the last quiet one is committed. | Done. `src/inngest/functions/greeting.ts`. Button in `src/components/card-studio.tsx`. Event from `src/app/api/card/greeting/route.ts`. |
+| 8 | Concurrency key | One Dave errand per store. Quill & Panic queues. The bakery does not. | Done. `src/inngest/functions/errands.ts`. |
 | 9 | Fan-out | Depositions sent to every witness at once (the cat, the barista, the pen). | Planned |
 | 10 | Priority | Grandma's card goes first. | Planned |
 | 11 | Batching | Legal paperwork filed in one stack. | Planned |
 | 12 | Agent evals | A fake AI art critic scores the failed print vs. the portrait. | Planned |
 
-Rows 5–12 are still planned. The hook is the `TODO(later batches)` comment in `src/inngest/functions/dave-makes-card.ts`, after the lawsuit and before Dave finishes the card.
+Rows 9–12 are still planned. The hook is the `TODO(later batches)` comment in `src/inngest/functions/dave-makes-card.ts`, after these side quests and before Dave finishes the card.
 
 ## Live timeline
 

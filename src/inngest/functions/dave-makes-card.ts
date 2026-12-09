@@ -8,13 +8,20 @@ import {
 } from "@/inngest/channel";
 import { inngest } from "@/inngest/client";
 import { daveVPenCo } from "@/inngest/functions/dave-v-pen-co";
+import { oilPortrait } from "@/inngest/functions/oil-portrait";
 import { notifyDavesLawyer } from "@/inngest/lawyer";
 import { runQuest } from "@/inngest/quest";
 import {
   cardLineFor,
   daveStarted,
+  errandRequested,
   FINISH_QUESTS,
+  greetingCommitted,
+  PORTRAIT_HOURS,
+  PRINT_COPIES,
+  reprintRequested,
   SIDE_QUESTS,
+  sleepMs,
 } from "@/inngest/story";
 
 /**
@@ -183,17 +190,220 @@ export const daveMakesCard = inngest.createFunction(
       }),
     );
 
+    // PRIMITIVE 5 — Sleep + cancelOn. The sitting is its own function so
+    // walking out cancels the portrait and not the card.
+    let satThroughIt = false;
+    try {
+      const portrait = await step.invoke("sit-for-the-oil-portrait", {
+        function: oilPortrait,
+        data: {
+          sessionId,
+          hoursWasted: meters.hoursWasted,
+          cardProgress: meters.cardProgress,
+        },
+        timeout: "30s",
+      });
+      satThroughIt = portrait.finished === true;
+    } catch (error) {
+      satThroughIt = false;
+      const message = error instanceof Error ? error.message : "cancelled";
+      await step.run("remember-why-he-stood-up", () => message);
+    }
+
+    if (satThroughIt) {
+      const before = meters.cardProgress;
+      const next = advance(meters, PORTRAIT_HOURS, 6);
+      meters = await step.run("frame-the-portrait", () => next);
+      await step.realtime.publish(
+        "portrait-finished",
+        channel.timeline,
+        timelineEntry({
+          id: "portrait-finished",
+          emoji: "🎨",
+          title: "Five Dave-hours later, the painting is done.",
+          detail:
+            "It looks like a ham wearing a cardigan. The painter calls it a likeness. Dave pays in compliments, which the painter does not accept.",
+          primitive: "cancelOn",
+          meters,
+          hoursDelta: PORTRAIT_HOURS,
+          progressDelta: meters.cardProgress - before,
+          phase: "sitting",
+        }),
+      );
+    } else {
+      const before = meters.cardProgress;
+      const next = advance(meters, 1, 1);
+      meters = await step.run("abandon-the-portrait", () => next);
+      await step.realtime.publish(
+        "portrait-unfinished",
+        channel.timeline,
+        timelineEntry({
+          id: "portrait-unfinished",
+          emoji: "🚶",
+          title: "Dave walks out. The painting is unfinished.",
+          detail:
+            "cancelOn ended the sitting. The canvas is a smear and one worried eye. The painter keeps the deposit, which was a handshake.",
+          primitive: "cancelOn",
+          meters,
+          hoursDelta: 1,
+          progressDelta: meters.cardProgress - before,
+          phase: "sitting",
+        }),
+      );
+    }
+
+    // PRIMITIVE 7 — Debounce. The button sends a burst of drafts. Only the
+    // last quiet one is committed, then it wakes this wait.
+    await step.realtime.publish(
+      "rewrite-the-greeting",
+      channel.timeline,
+      timelineEntry({
+        id: "rewrite-the-greeting",
+        emoji: "✏️",
+        title: "Dave starts rewriting the greeting.",
+        detail:
+          "Each click is card/greeting.rewritten. debounce waits four quiet seconds and keeps only the latest sentence. Ignore him and the wait gives up.",
+        primitive: "debounce",
+        meters,
+        phase: "rewriting",
+        awaitingRewrite: true,
+      }),
+    );
+
+    const committed = await step.waitForEvent("wait-for-the-last-draft", {
+      event: greetingCommitted,
+      timeout: "20s",
+      match: "data.sessionId",
+    });
+    const greeting = committed?.data.draft ?? null;
+
+    if (!greeting) {
+      await step.realtime.publish(
+        "no-greeting",
+        channel.timeline,
+        timelineEntry({
+          id: "no-greeting",
+          emoji: "🫥",
+          title: "Dave never settled on a sentence.",
+          detail:
+            "The debounce window closed with nothing to commit. The card will have to use whatever the lawsuit left behind.",
+          primitive: "debounce",
+          meters,
+          phase: "rewriting",
+        }),
+      );
+    } else {
+      const before = meters.cardProgress;
+      const next = advance(meters, 1, 3);
+      meters = await step.run("accept-the-greeting", () => next);
+      await step.realtime.publish(
+        "greeting-accepted",
+        channel.timeline,
+        timelineEntry({
+          id: "greeting-accepted",
+          emoji: "💌",
+          title: "The card accepts the last draft.",
+          detail: greeting,
+          primitive: "debounce",
+          meters,
+          hoursDelta: 1,
+          progressDelta: meters.cardProgress - before,
+          phase: "rewriting",
+          cardLine: `${greeting}\n\nLove, Dave`,
+        }),
+      );
+    }
+
+    // PRIMITIVE 6 — Throttle. Three reprints hit the shop at once. The
+    // function spaces them out; this workflow does not wait for the line.
+    await step.realtime.publish(
+      "spam-reprints",
+      channel.timeline,
+      timelineEntry({
+        id: "spam-reprints",
+        emoji: "📨",
+        title: `Dave orders ${PRINT_COPIES} reprints at once.`,
+        detail:
+          "The shop runs one reprint every ten seconds, a few a minute, and queues the rest. They will reach the printer one at a time, politely, while he pretends not to watch.",
+        primitive: "throttle",
+        meters,
+        phase: "printing",
+      }),
+    );
+
+    await step.sendEvent(
+      "spam-the-print-shop",
+      Array.from({ length: PRINT_COPIES }, (_, index) =>
+        reprintRequested.create(
+          { sessionId, copy: index + 1, total: PRINT_COPIES },
+          { id: `reprint-${sessionId}-${index + 1}` },
+        ),
+      ),
+    );
+
+    // PRIMITIVE 8 — Concurrency key. Three errands, one stationery store.
+    // The bakery is a different key and does not wait.
+    const errands = [
+      { store: "Quill & Panic", item: "stamps", emoji: "📮" },
+      { store: "Quill & Panic", item: "glitter", emoji: "✨" },
+      { store: "Quill & Panic", item: "an envelope", emoji: "✉️" },
+      { store: "Bun & Alibi", item: "a bun", emoji: "🥖" },
+    ];
+
+    await step.realtime.publish(
+      "plan-the-errands",
+      channel.timeline,
+      timelineEntry({
+        id: "plan-the-errands",
+        emoji: "🗺️",
+        title: "Dave sends himself to the same store three times.",
+        detail:
+          "concurrency keeps one Dave inside Quill & Panic. Stamps, then glitter, then an envelope. Bun & Alibi is a different key, so the bun does not wait.",
+        primitive: "concurrency",
+        meters,
+        phase: "errand",
+      }),
+    );
+
+    for (const errand of errands) {
+      const slug = errand.item.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+      await step.sendEvent(
+        `dispatch-${slug}`,
+        errandRequested.create(
+          { sessionId, ...errand },
+          { id: `errand-${sessionId}-${slug}` },
+        ),
+      );
+      // A one-second gap, still a rush. The first Dave is already inside
+      // before the next errand is even requested, so the store key is held.
+      await step.sleep(`rush-${slug}`, 1000);
+    }
+
+    const beforeLot = meters.cardProgress;
+    const afterLot = advance(meters, 4, 2);
+    meters = await step.run("wait-in-the-parking-lot", () => afterLot);
+    await step.realtime.publish(
+      "parking-lot",
+      channel.timeline,
+      timelineEntry({
+        id: "parking-lot",
+        emoji: "🅿️",
+        title: "Dave waits in the parking lot, which is also a kind of queue.",
+        detail:
+          "He gives the shops a few Dave-hours. One of him is allowed inside at a time. He can see himself through the window and refuses to wave.",
+        primitive: "concurrency",
+        meters,
+        hoursDelta: 4,
+        progressDelta: meters.cardProgress - beforeLot,
+        phase: "errand",
+      }),
+    );
+    await step.sleep("parking-lot-hours", sleepMs(6));
+
     // ---------------------------------------------------------------------
-    // TODO(later batches): insert the remaining side quests HERE, after the
-    // lawsuit and before Dave panic-finishes the card, while progress is
-    // still embarrassing.
+    // TODO(later batches): primitives 9–12, still after the side quests and
+    // before Dave panic-finishes the card.
     //
-    // 5. Sleep and cancelOn — a 5-hour oil portrait of Grandma.
-    //    He can abandon it when he gets up for snacks.
-    // 6. Concurrency — the lawyer handles one case per client.
-    // 7. Throttle — photo prints. The printer takes one sheet at a time.
-    // 8. Debounce — Dave mashes refresh on the court website.
-    //    Only the last refresh should count.
     // 9. Fan-out — depositions of the cat, the barista, and the pen.
     // 10. Priority — if Grandma calls, her card goes first.
     // 11. Batch — legal paperwork filed in one stack.
@@ -211,7 +421,9 @@ export const daveMakesCard = inngest.createFunction(
       });
     }
 
-    const cardLine = cardLineFor(lawsuit.outcome);
+    const cardLine = greeting
+      ? `${greeting}\n\nLove, Dave`
+      : cardLineFor(lawsuit.outcome);
     await step.realtime.publish(
       "the-card-is-done",
       channel.timeline,
