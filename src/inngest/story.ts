@@ -29,6 +29,57 @@ export const juryReturned = eventType("court/jury.returned", {
   }),
 });
 
+export const walkedOut = eventType("portrait/dave.walked-out", {
+  schema: z.object({
+    sessionId: z.string().min(1),
+  }),
+});
+
+export const portraitInput = z.object({
+  sessionId: z.string().min(1),
+  hoursWasted: z.number(),
+  cardProgress: z.number(),
+});
+
+export const portraitTrigger = invoke(portraitInput);
+
+export const reprintRequested = eventType("print/reprint.requested", {
+  schema: z.object({
+    sessionId: z.string().min(1),
+    copy: z.number().int().positive(),
+    total: z.number().int().positive(),
+  }),
+});
+
+export const greetingRewritten = eventType("card/greeting.rewritten", {
+  schema: z.object({
+    sessionId: z.string().min(1),
+    draft: z.string().min(1),
+  }),
+});
+
+export const greetingCommitted = eventType("card/greeting.committed", {
+  schema: z.object({
+    sessionId: z.string().min(1),
+    draft: z.string().min(1),
+  }),
+});
+
+export const errandRequested = eventType("errand/store.visited", {
+  schema: z.object({
+    sessionId: z.string().min(1),
+    store: z.string().min(1),
+    item: z.string().min(1),
+    emoji: z.string().min(1),
+  }),
+});
+
+/** Five Dave-hours in the chair. Two real seconds each, so ten real seconds. */
+export const PORTRAIT_HOURS = 5;
+
+/** Four starts per 40 seconds, smoothed. That is a few reprint jobs a minute. */
+export const PRINT_COPIES = 3;
+
 export const lawsuitInput = z.object({
   sessionId: z.string().min(1),
   hoursWasted: z.number(),
