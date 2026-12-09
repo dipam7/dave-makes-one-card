@@ -6,6 +6,7 @@ import {
   ZERO_METERS,
   type Meters,
 } from "@/inngest/channel";
+import { createCard } from "@/inngest/card-shop/functions";
 import { critiqueCard, evaluateCritique, LOCAL_MODEL } from "@/inngest/critic";
 import { inngest } from "@/inngest/client";
 import { daveVPenCo } from "@/inngest/functions/dave-v-pen-co";
@@ -570,6 +571,51 @@ export const daveMakesCard = inngest.createFunction(
     const cardLine = greeting
       ? `${greeting}\n\nLove, Dave`
       : cardLineFor(lawsuit.outcome);
+
+    // Days 1–3 of the course, after the side quests. create-card is their
+    // function: moderate, write-text, invoke render-image, deliver.
+    // The image chaos fails the first two calls with a 429 so the retry is
+    // visible, and write-text does not run again.
+    const shopClock = await step.run("clock-the-card-shop", () => ({
+      hoursWasted: meters.hoursWasted,
+      sentAt: Date.now(),
+    }));
+    const shopPrompt = event.data.grinch === true ? `${cardLine} grinch` : cardLine;
+    let shopImage = "";
+    try {
+      const shop = await step.invoke("create-card", {
+        function: createCard,
+        data: {
+          cardId: sessionId,
+          prompt: shopPrompt,
+          to: "grandma@the-porch.example",
+          hoursWasted: shopClock.hoursWasted,
+          sentAt: shopClock.sentAt,
+          chaos: {
+            image: { failTimes: 2, status: 429, retryAfterMs: 2000 },
+          },
+        },
+      });
+      shopImage = shop.image;
+    } catch (error) {
+      const message = errorText(error);
+      if (!message.includes("Rejected")) throw error;
+      await step.realtime.publish(
+        "the-card-shop-rejected-it",
+        channel.timeline,
+        timelineEntry({
+          id: "the-card-shop-rejected-it",
+          emoji: "🚫",
+          title: "The card shop refused the prompt.",
+          detail: `${message} notify-sender tells the sender once. The rest of the day already happened.`,
+          primitive: "NonRetriableError",
+          meters,
+          phase: "failed",
+          preserveCounters: true,
+        }),
+      );
+    }
+
     await step.realtime.publish(
       "the-card-is-done",
       channel.timeline,
@@ -577,12 +623,14 @@ export const daveMakesCard = inngest.createFunction(
         id: "the-card-is-done",
         emoji: "🎄",
         title: "The card is finished.",
-        detail:
-          "One card. A pile of Dave-hours. He is not going to talk about it, except he already wrote it down.",
+        detail: shopImage
+          ? "One card. A pile of Dave-hours. The picture is the one the image API agreed to on the third try."
+          : "One card. A pile of Dave-hours. He is not going to talk about it, except he already wrote it down.",
         primitive: "step.run",
         meters,
         phase: "done",
         cardLine,
+        imageUrl: shopImage || undefined,
       }),
     );
 
@@ -592,6 +640,13 @@ export const daveMakesCard = inngest.createFunction(
       hoursWasted: meters.hoursWasted,
       cardProgress: meters.cardProgress,
       cardLine,
+      imageUrl: shopImage,
     };
   },
 );
+
+function errorText(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const cause = error.cause instanceof Error ? error.cause.message : "";
+  return `${error.message} ${cause}`.trim();
+}

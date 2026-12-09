@@ -384,6 +384,15 @@ button {
 .badge.priority { color: #6b3f6b; background: rgba(107, 63, 107, 0.1); }
 .badge.batch { color: #3d6b8c; background: rgba(61, 107, 140, 0.1); }
 .badge.eval { color: var(--red); background: rgba(141, 46, 46, 0.08); }
+.badge.retry { color: #8d5a2b; background: rgba(141, 90, 43, 0.1); }
+
+.card-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 18px;
+  border-radius: 4px;
+}
 
 .detail {
   margin: 4px 0 0;

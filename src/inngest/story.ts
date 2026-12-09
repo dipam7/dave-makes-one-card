@@ -39,6 +39,7 @@ export const daveStarted = eventType("card/dave.started", {
   schema: z.object({
     sessionId: z.string().min(1),
     sabotage: z.boolean().optional(),
+    grinch: z.boolean().optional(),
   }),
 });
 

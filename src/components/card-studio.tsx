@@ -13,6 +13,7 @@ type Verdict = "dave-wins" | "pen-co-wins";
 export function CardStudio() {
   const params = useSearchParams();
   const sabotage = params.get("sabotage") === "1";
+  const grinch = params.get("grinch") === "1";
   const [sessionId, setSessionId] = useState<string | null>(null);
 
   return (
@@ -40,11 +41,13 @@ export function CardStudio() {
           <LiveSession
             sessionId={sessionId}
             sabotage={sabotage}
+            grinch={grinch}
             onReset={() => setSessionId(null)}
           />
         ) : (
           <Lobby
             sabotage={sabotage}
+            grinch={grinch}
             onStart={() => setSessionId(crypto.randomUUID())}
           />
         )}
@@ -55,9 +58,11 @@ export function CardStudio() {
 
 function Lobby({
   sabotage,
+  grinch,
   onStart,
 }: {
   sabotage: boolean;
+  grinch: boolean;
   onStart: () => void;
 }) {
   return (
@@ -68,12 +73,18 @@ function Lobby({
           the call.
         </p>
       ) : null}
+      {grinch ? (
+        <p className="sabotage">
+          The prompt mentions the Grinch. Moderation will reject the card and
+          tell the sender once.
+        </p>
+      ) : null}
       <div className="meters">
         <Meter label="Hours wasted" value="0" hint="Dave-hours, not yours" />
         <ProgressMeter progress={0} />
       </div>
       <div className="stage">
-        <Stationery progress={0} cardLine="" done={false} />
+        <Stationery progress={0} cardLine="" imageUrl="" done={false} />
         <div>
           <p className="empty">
             The timeline is empty, which is the only calm moment in this
@@ -94,10 +105,12 @@ function Lobby({
 function LiveSession({
   sessionId,
   sabotage,
+  grinch,
   onReset,
 }: {
   sessionId: string;
   sabotage: boolean;
+  grinch: boolean;
   onReset: () => void;
 }) {
   const posted = useRef(false);
@@ -128,6 +141,7 @@ function LiveSession({
   const counters = useMemo(() => readCounters(entries), [entries]);
   const latest = entries[entries.length - 1];
   const cardLine = [...entries].reverse().find((entry) => entry.cardLine)?.cardLine ?? "";
+  const imageUrl = [...entries].reverse().find((entry) => entry.imageUrl)?.imageUrl ?? "";
   const finished = entries.some((entry) => entry.phase === "done");
   const awaitingJury = latest?.awaitingJury === true && !verdictSent;
   const awaitingWalkout = latest?.awaitingWalkout === true && !walkedOut;
@@ -140,7 +154,7 @@ function LiveSession({
     void fetch("/api/card/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId, sabotage }),
+      body: JSON.stringify({ sessionId, sabotage, grinch }),
     })
       .then(async (response) => {
         if (response.ok) return;
@@ -154,7 +168,7 @@ function LiveSession({
         posted.current = false;
         setStartError("Dave could not reach the workshop.");
       });
-  }, [connectionStatus, sabotage, sessionId]);
+  }, [connectionStatus, grinch, sabotage, sessionId]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -223,6 +237,12 @@ function LiveSession({
           timeline entry.
         </p>
       ) : null}
+      {grinch ? (
+        <p className="sabotage">
+          The prompt mentions the Grinch. The card shop rejects it and tells
+          the sender once.
+        </p>
+      ) : null}
       <div className="meters">
         <Meter
           label="Hours wasted"
@@ -240,6 +260,7 @@ function LiveSession({
         <Stationery
           progress={counters.progress}
           cardLine={cardLine}
+          imageUrl={imageUrl}
           done={finished}
         />
         <div className="timeline-wrap">
@@ -404,10 +425,12 @@ function ProgressMeter({ progress }: { progress: number }) {
 function Stationery({
   progress,
   cardLine,
+  imageUrl,
   done,
 }: {
   progress: number;
   cardLine: string;
+  imageUrl: string;
   done: boolean;
 }) {
   return (
@@ -416,6 +439,12 @@ function Stationery({
         <span>Holiday card</span>
         <span className="wax">{done ? "SENT" : "WIP"}</span>
       </header>
+      {imageUrl ? (
+        // The renderer returns a keyless SVG data URL. The text on it is the
+        // sentence write-text saved before the image API failed.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="card-art" src={imageUrl} alt="The card the image API finally drew" />
+      ) : null}
       <p className="card-copy">{draft(progress, cardLine)}</p>
       <p className="rules">
         {done
@@ -480,6 +509,8 @@ function badgeClass(primitive: TimelineEntry["primitive"]): string {
       return "batch";
     case "eval":
       return "eval";
+    case "RetryAfterError":
+      return "retry";
     default:
       return "";
   }

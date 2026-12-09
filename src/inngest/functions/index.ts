@@ -3,6 +3,7 @@ import {
   groupChat,
   hoaNewsletter,
 } from "@/inngest/functions/announce";
+import { createCard, renderCardImage } from "@/inngest/card-shop/functions";
 import { daveMakesCard } from "@/inngest/functions/dave-makes-card";
 import { daveVPenCo } from "@/inngest/functions/dave-v-pen-co";
 import { draftQueue } from "@/inngest/functions/draft-queue";
@@ -14,6 +15,8 @@ import { printShop } from "@/inngest/functions/print-shop";
 
 export const functions = [
   daveMakesCard,
+  createCard,
+  renderCardImage,
   daveVPenCo,
   oilPortrait,
   printShop,
