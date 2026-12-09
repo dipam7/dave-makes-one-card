@@ -1,0 +1,457 @@
+"use client";
+
+import { useRealtime } from "inngest/react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { cardChannel, type TimelineEntry } from "@/inngest/channel";
+
+const TOPICS = ["timeline"] as const;
+
+type Verdict = "dave-wins" | "pen-co-wins";
+
+export function CardStudio() {
+  const params = useSearchParams();
+  const sabotage = params.get("sabotage") === "1";
+  const [sessionId, setSessionId] = useState<string | null>(null);
+
+  return (
+    <main className="desk">
+      <div className="workspace">
+        <header className="masthead">
+          <div>
+            <p className="kicker">A holiday, technically</p>
+            <h1>Dave makes one card.</h1>
+            <p className="lede">
+              He only wanted to write one holiday card. He will find a pen,
+              reject fourteen reds, sue the pen, and maybe finish before the
+              jury gets hungry. One Dave-hour is two real seconds. The jury is
+              not.
+            </p>
+          </div>
+          <p className="stamp">
+            One
+            <br />
+            (1) card
+          </p>
+        </header>
+
+        {sessionId ? (
+          <LiveSession
+            sessionId={sessionId}
+            sabotage={sabotage}
+            onReset={() => setSessionId(null)}
+          />
+        ) : (
+          <Lobby
+            sabotage={sabotage}
+            onStart={() => setSessionId(crypto.randomUUID())}
+          />
+        )}
+      </div>
+    </main>
+  );
+}
+
+function Lobby({
+  sabotage,
+  onStart,
+}: {
+  sabotage: boolean;
+  onStart: () => void;
+}) {
+  return (
+    <section className="sheet">
+      {sabotage ? (
+        <p className="sabotage">
+          Sabotage is on. Dave will fail the run on purpose so his lawyer gets
+          the call.
+        </p>
+      ) : null}
+      <div className="meters">
+        <Meter label="Hours wasted" value="0" hint="Dave-hours, not yours" />
+        <ProgressMeter progress={0} />
+      </div>
+      <div className="stage">
+        <Stationery progress={0} cardLine="" done={false} />
+        <div>
+          <p className="empty">
+            The timeline is empty, which is the only calm moment in this
+            project. Starting waits until the live connection is open, so the
+            first hour is not missed.
+          </p>
+          <div className="actions">
+            <button type="button" className="primary" onClick={onStart}>
+              Dave starts the card
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function LiveSession({
+  sessionId,
+  sabotage,
+  onReset,
+}: {
+  sessionId: string;
+  sabotage: boolean;
+  onReset: () => void;
+}) {
+  const posted = useRef(false);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [juryError, setJuryError] = useState<string | null>(null);
+  const [sendingVerdict, setSendingVerdict] = useState(false);
+  const [verdictSent, setVerdictSent] = useState(false);
+  const listRef = useRef<HTMLOListElement>(null);
+
+  const channel = useMemo(() => cardChannel({ sessionId }), [sessionId]);
+  const { connectionStatus, error, messages } = useRealtime({
+    channel,
+    topics: TOPICS,
+    token: () => fetchTimelineToken(sessionId),
+    key: sessionId,
+    autoCloseOnTerminal: false,
+    pauseOnHidden: false,
+    historyLimit: 200,
+  });
+
+  const entries = useMemo(() => readTimeline(messages.all), [messages.all]);
+  const counters = useMemo(() => readCounters(entries), [entries]);
+  const latest = entries[entries.length - 1];
+  const cardLine = [...entries].reverse().find((entry) => entry.cardLine)?.cardLine ?? "";
+  const finished = entries.some((entry) => entry.phase === "done");
+  const awaitingJury = latest?.awaitingJury === true && !verdictSent;
+
+  useEffect(() => {
+    if (connectionStatus !== "open" || posted.current) return;
+    posted.current = true;
+
+    void fetch("/api/card/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId, sabotage }),
+    })
+      .then(async (response) => {
+        if (response.ok) return;
+        posted.current = false;
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        setStartError(body?.error ?? "Dave could not start the card.");
+      })
+      .catch(() => {
+        posted.current = false;
+        setStartError("Dave could not reach the workshop.");
+      });
+  }, [connectionStatus, sabotage, sessionId]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    list.scrollTop = list.scrollHeight;
+  }, [entries.length]);
+
+  async function returnVerdict(verdict: Verdict) {
+    setSendingVerdict(true);
+    setJuryError(null);
+    try {
+      const response = await fetch("/api/card/jury", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, verdict }),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        throw new Error(body?.error ?? "The bailiff tripped.");
+      }
+      setVerdictSent(true);
+    } catch (cause) {
+      setJuryError(cause instanceof Error ? cause.message : "The bailiff tripped.");
+    } finally {
+      setSendingVerdict(false);
+    }
+  }
+
+  const statusLabel = finished
+    ? "Card finished"
+    : connectionStatus === "open"
+      ? "Live"
+      : connectionStatus === "error"
+        ? "Connection trouble"
+        : "Connecting";
+
+  return (
+    <section className="sheet" aria-busy={!finished && entries.length === 0}>
+      {sabotage ? (
+        <p className="sabotage">
+          Sabotage is on. This run fails on purpose, and the lawyer gets the
+          timeline entry.
+        </p>
+      ) : null}
+      <div className="meters">
+        <Meter
+          label="Hours wasted"
+          value={String(counters.hours)}
+          hint="Dave-hours, not yours"
+        />
+        <ProgressMeter progress={counters.progress} />
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {latest
+          ? `${latest.title} Hour ${latest.daveHours}. Card ${counters.progress} percent.`
+          : "Dave has not started wasting time yet."}
+      </p>
+      <div className="stage">
+        <Stationery
+          progress={counters.progress}
+          cardLine={cardLine}
+          done={finished}
+        />
+        <div className="timeline-wrap">
+          <div className="toolbar">
+            <p className="live">
+              <span className={connectionStatus === "open" ? "dot open" : "dot"} />
+              {statusLabel}
+            </p>
+            <p className="session">{sessionId.slice(0, 8)}</p>
+          </div>
+
+          {awaitingJury ? (
+            <div className="jury">
+              <h2>The jury is out.</h2>
+              <p>
+                Twelve people are debating a ballpoint. You can end their
+                suffering, or wait two real minutes and let it become a
+                mistrial.
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="choice"
+                  disabled={sendingVerdict}
+                  onClick={() => void returnVerdict("dave-wins")}
+                >
+                  Jury returns: Dave wins $3.50
+                </button>
+                <button
+                  type="button"
+                  className="choice"
+                  disabled={sendingVerdict}
+                  onClick={() => void returnVerdict("pen-co-wins")}
+                >
+                  Jury returns: Pen Co. wins
+                </button>
+              </div>
+              {verdictSent ? (
+                <p className="note">The bailiff is walking the verdict over.</p>
+              ) : null}
+              {juryError ? <p className="error">{juryError}</p> : null}
+            </div>
+          ) : null}
+
+          {entries.length === 0 ? (
+            <p className="empty">
+              {connectionStatus === "open"
+                ? "Dave is clearing his throat."
+                : "Opening the live timeline. If this sits here, start the Inngest dev server with pnpm dev:inngest."}
+            </p>
+          ) : (
+            <>
+              <ol className="timeline" ref={listRef}>
+                {entries.map((entry) => (
+                  <TimelineRow key={entry.id} entry={entry} />
+                ))}
+              </ol>
+            </>
+          )}
+
+          {startError ? <p className="error">{startError}</p> : null}
+          {error ? <p className="error">{error.message}</p> : null}
+
+          {finished ? (
+            <div className="actions">
+              <button type="button" className="primary" onClick={onReset}>
+                Dave starts another card
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Meter({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+}) {
+  return (
+    <div className="meter">
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <small>{hint}</small>
+    </div>
+  );
+}
+
+function ProgressMeter({ progress }: { progress: number }) {
+  return (
+    <div className="meter">
+      <span>Card progress</span>
+      <strong>{progress}%</strong>
+      <div
+        className="bar"
+        role="progressbar"
+        aria-label="Card progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={progress}
+      >
+        <span className="bar-fill" style={{ width: `${progress}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function Stationery({
+  progress,
+  cardLine,
+  done,
+}: {
+  progress: number;
+  cardLine: string;
+  done: boolean;
+}) {
+  return (
+    <article className={done ? "stationery done" : "stationery"}>
+      <header>
+        <span>Holiday card</span>
+        <span className="wax">{done ? "SENT" : "WIP"}</span>
+      </header>
+      <p className="card-copy">{draft(progress, cardLine)}</p>
+      <p className="rules">
+        {done
+          ? "He did it. Do not ask how long it took. The number is on the ticket."
+          : progress < 15
+            ? "The card does not know it is about to be involved in litigation."
+            : "Progress is a rumor. The hours are not."}
+      </p>
+    </article>
+  );
+}
+
+function TimelineRow({ entry }: { entry: TimelineEntry }) {
+  const delta = formatDelta(entry.hoursDelta, entry.progressDelta);
+  return (
+    <li className={`beat ${entry.phase}`}>
+      <div className="when">Hour {entry.daveHours}</div>
+      <div className="beat-main">
+        <span className="emoji" aria-hidden="true">
+          {entry.emoji}
+        </span>
+        <div>
+          <div className="title-row">
+            <h3>{entry.title}</h3>
+            <span className={`badge ${badgeClass(entry.primitive)}`}>
+              {entry.primitive}
+            </span>
+          </div>
+          <p className="detail">{entry.detail}</p>
+          {delta ? <p className="deltas">{delta}</p> : null}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function badgeClass(primitive: TimelineEntry["primitive"]): string {
+  switch (primitive) {
+    case "step.sleep":
+      return "sleep";
+    case "NonRetriableError":
+      return "fail";
+    case "onFailure":
+      return "failure";
+    case "step.invoke":
+      return "invoke";
+    case "step.waitForEvent":
+      return "wait";
+    default:
+      return "";
+  }
+}
+
+function draft(progress: number, cardLine: string): string {
+  if (cardLine) return cardLine;
+  if (progress < 8) return "Dear ______,\n\n";
+  if (progress < 30) {
+    return "Dear Grandma,\n\n(there is ink, and there is not yet a sentence)";
+  }
+  if (progress < 70) return "Dear Grandma,\n\nI am writing to say";
+  if (progress < 100) return "Dear Grandma,\n\nI made you a card. I am still signing it.";
+  return "Dear Grandma,\n\nI made you a card.\n\nLove, Dave";
+}
+
+function formatDelta(hours: number, progress: number): string | null {
+  const parts: string[] = [];
+  if (hours !== 0) parts.push(`${hours > 0 ? "+" : ""}${hours}h`);
+  if (progress !== 0) parts.push(`card ${progress > 0 ? "+" : ""}${progress}%`);
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+function readTimeline(
+  messages: ReadonlyArray<{ kind?: string; topic?: string; data?: unknown }>,
+): TimelineEntry[] {
+  const entries: TimelineEntry[] = [];
+  for (const message of messages) {
+    if (message.kind === "run" || message.topic !== "timeline") continue;
+    if (!isTimelineEntry(message.data)) continue;
+    entries.push(message.data);
+  }
+  return entries;
+}
+
+function isTimelineEntry(value: unknown): value is TimelineEntry {
+  if (!value || typeof value !== "object") return false;
+  const entry = value as Partial<TimelineEntry>;
+  return (
+    typeof entry.id === "string" &&
+    typeof entry.title === "string" &&
+    typeof entry.emoji === "string" &&
+    typeof entry.detail === "string" &&
+    typeof entry.primitive === "string" &&
+    typeof entry.daveHours === "number" &&
+    typeof entry.cardProgress === "number" &&
+    typeof entry.phase === "string" &&
+    typeof entry.awaitingJury === "boolean"
+  );
+}
+
+function readCounters(entries: TimelineEntry[]): { hours: number; progress: number } {
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const entry = entries[index];
+    if (!entry.preserveCounters) {
+      return { hours: entry.daveHours, progress: entry.cardProgress };
+    }
+  }
+  return { hours: 0, progress: 0 };
+}
+
+async function fetchTimelineToken(sessionId: string) {
+  const response = await fetch(
+    `/api/realtime/token?sessionId=${encodeURIComponent(sessionId)}`,
+  );
+  if (!response.ok) {
+    throw new Error("Could not open the live timeline.");
+  }
+  return response.json() as Promise<{ key: string; apiBaseUrl: string }>;
+}
