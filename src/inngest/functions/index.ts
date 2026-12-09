@@ -1,7 +1,14 @@
+import {
+  grandmasNeighbor,
+  groupChat,
+  hoaNewsletter,
+} from "@/inngest/functions/announce";
 import { daveMakesCard } from "@/inngest/functions/dave-makes-card";
 import { daveVPenCo } from "@/inngest/functions/dave-v-pen-co";
+import { draftQueue } from "@/inngest/functions/draft-queue";
 import { storeErrand } from "@/inngest/functions/errands";
 import { commitGreeting } from "@/inngest/functions/greeting";
+import { ideaBatch } from "@/inngest/functions/ideas";
 import { oilPortrait } from "@/inngest/functions/oil-portrait";
 import { printShop } from "@/inngest/functions/print-shop";
 
@@ -12,4 +19,9 @@ export const functions = [
   printShop,
   commitGreeting,
   storeErrand,
+  groupChat,
+  hoaNewsletter,
+  grandmasNeighbor,
+  draftQueue,
+  ideaBatch,
 ];

@@ -472,6 +472,14 @@ function badgeClass(primitive: TimelineEntry["primitive"]): string {
       return "debounce";
     case "concurrency":
       return "concurrency";
+    case "fan-out":
+      return "fanout";
+    case "priority":
+      return "priority";
+    case "batch":
+      return "batch";
+    case "eval":
+      return "eval";
     default:
       return "";
   }
