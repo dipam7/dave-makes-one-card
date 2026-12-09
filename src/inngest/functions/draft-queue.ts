@@ -1,7 +1,7 @@
-import { cardChannel, timelineEntry, ZERO_METERS } from "@/inngest/channel";
+import { cardChannel, timelineEntry } from "@/inngest/channel";
 import { inngest } from "@/inngest/client";
 import { notifyDavesLawyer } from "@/inngest/lawyer";
-import { draftQueued, sleepMs } from "@/inngest/story";
+import { draftQueued, sideQuestMeters, sleepMs } from "@/inngest/story";
 
 /**
  * PRIMITIVE 10 — Priority.
@@ -42,7 +42,7 @@ export const draftQueue = inngest.createFunction(
         title: `${label} starts.`,
         detail: `priority.run put this at rank ${rank}. Higher ranks jump the queue. Dave filed a lot of these. Grandma did not.`,
         primitive: "priority",
-        meters: ZERO_METERS,
+        meters: sideQuestMeters(event.data),
         phase: "queue",
         preserveCounters: true,
       }),
@@ -59,7 +59,7 @@ export const draftQueue = inngest.createFunction(
         title: `${label} is dealt with.`,
         detail: `Rank ${rank} has left the queue. The next rank may approach the desk.`,
         primitive: "priority",
-        meters: ZERO_METERS,
+        meters: sideQuestMeters(event.data),
         hoursDelta: 1,
         phase: "queue",
         preserveCounters: true,

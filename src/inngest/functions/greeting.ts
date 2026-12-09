@@ -1,7 +1,7 @@
-import { cardChannel, timelineEntry, ZERO_METERS } from "@/inngest/channel";
+import { cardChannel, timelineEntry } from "@/inngest/channel";
 import { inngest } from "@/inngest/client";
 import { notifyDavesLawyer } from "@/inngest/lawyer";
-import { greetingCommitted, greetingRewritten } from "@/inngest/story";
+import { greetingCommitted, greetingRewritten, sideQuestMeters } from "@/inngest/story";
 
 /**
  * PRIMITIVE 7 — Debounce.
@@ -39,7 +39,7 @@ export const commitGreeting = inngest.createFunction(
         title: "The last draft wins.",
         detail: `debounce kept only the latest rewrite. The card will say: “${draft}” The earlier drafts are in a drawer, spiritually.`,
         primitive: "debounce",
-        meters: ZERO_METERS,
+        meters: sideQuestMeters(event.data),
         phase: "rewriting",
         preserveCounters: true,
         cardLine: draft,

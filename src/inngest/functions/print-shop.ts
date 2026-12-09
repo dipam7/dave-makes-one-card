@@ -1,7 +1,7 @@
-import { cardChannel, timelineEntry, ZERO_METERS } from "@/inngest/channel";
+import { cardChannel, timelineEntry } from "@/inngest/channel";
 import { inngest } from "@/inngest/client";
 import { notifyDavesLawyer } from "@/inngest/lawyer";
-import { reprintRequested, sleepMs } from "@/inngest/story";
+import { reprintRequested, sideQuestMeters, sleepMs } from "@/inngest/story";
 
 /**
  * PRIMITIVE 6 — Throttle.
@@ -39,7 +39,7 @@ export const printShop = inngest.createFunction(
         detail:
           "throttle let this one through. The others, if any, are still standing in a polite line, not making eye contact.",
         primitive: "throttle",
-        meters: ZERO_METERS,
+        meters: sideQuestMeters(event.data),
         phase: "printing",
         preserveCounters: true,
       }),
@@ -57,7 +57,7 @@ export const printShop = inngest.createFunction(
         detail:
           "The clerk slides it across the counter and says thank you, which is not a comment on the photo.",
         primitive: "throttle",
-        meters: ZERO_METERS,
+        meters: sideQuestMeters(event.data),
         hoursDelta: 1,
         phase: "printing",
         preserveCounters: true,
