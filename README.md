@@ -47,6 +47,20 @@ Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the 
 
 All twelve are in the card. The critic is a local function, not a hosted model.
 
+## 12 Days of Workflows, days 1–3
+
+The published lessons (Dec 7–9) are taken from [inngest/12-days-of-workflows](https://github.com/inngest/12-days-of-workflows) and run at the end of Dave's card, after the twelve side quests. Their step names, the `card/requested` event, and `render-card-image` (`retries: 10`, invoked as `render-image`) are the course's. Dave's copy and the realtime timeline sit on top. Providers are the course's fakes: no API key. `?grinch=1` is their moderation rejection.
+
+| Day | Course card | Their file | Our file |
+| --- | --- | --- | --- |
+| 1 | Survive failure | `days/01-survive-failure/src/functions.ts` | `src/inngest/card-shop/functions.ts` (`write-text`, then the image step) |
+| 2 | Stop knocking / fail fast | `days/02-fail-fast/src/functions.ts` | `src/inngest/card-shop/functions.ts` (`moderate`, `onFailure` → `notify-sender`) |
+| 3 | Split the work | `days/03-split-the-work/src/functions.ts` | `src/inngest/card-shop/functions.ts` (`renderCardImage`) |
+
+Days 4–12 are in the course repo and still locked on the event page. The side quests already in this app cover those primitives with Dave's own step names. They are not rewritten to match unpublished cards.
+
+The image is a keyless SVG data URL from `src/inngest/card-shop/fakes.ts`. The first two calls throw `RetryAfterError("LLM rate limited", …)` and the third draws the card. `write-text` runs once. No new environment variable is required.
+
 ## Live timeline
 
 The timeline uses **Inngest Realtime**, built into the v4 SDK. There is no extra package and no new secret. Realtime is included on Inngest's free plan.

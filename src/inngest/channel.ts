@@ -20,6 +20,7 @@ export const primitiveSchema = z.enum([
   "priority",
   "batch",
   "eval",
+  "RetryAfterError",
 ]);
 
 export const phaseSchema = z.enum([
@@ -57,6 +58,7 @@ export const timelineEntrySchema = z.object({
   awaitingRewrite: z.boolean(),
   preserveCounters: z.boolean(),
   cardLine: z.string(),
+  imageUrl: z.string().optional(),
 });
 
 export type TimelineEntry = z.infer<typeof timelineEntrySchema>;
@@ -103,6 +105,7 @@ export function timelineEntry(input: {
   awaitingRewrite?: boolean;
   preserveCounters?: boolean;
   cardLine?: string;
+  imageUrl?: string;
 }): TimelineEntry {
   return {
     id: input.id,
@@ -120,6 +123,7 @@ export function timelineEntry(input: {
     awaitingRewrite: input.awaitingRewrite ?? false,
     preserveCounters: input.preserveCounters ?? false,
     cardLine: input.cardLine ?? "",
+    ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
   };
 }
 

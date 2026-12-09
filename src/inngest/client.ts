@@ -1,4 +1,5 @@
 import { Inngest } from "inngest";
+import { chaosMiddleware } from "@/inngest/card-shop/chaos";
 
 // This app id is permanent. Renaming it would orphan every run and event.
 // Local dev uses INNGEST_DEV=1 from .env.local. Production uses the signing
@@ -9,6 +10,7 @@ import { Inngest } from "inngest";
 // the request.
 export const inngest = new Inngest({
   id: "dave-makes-one-card",
+  middleware: [chaosMiddleware],
   checkpointing: {
     maxRuntime: "8s",
   },

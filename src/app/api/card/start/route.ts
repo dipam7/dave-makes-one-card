@@ -16,6 +16,7 @@ export async function POST(request: Request) {
 
   const sessionId = (body as { sessionId?: unknown }).sessionId;
   const sabotage = (body as { sabotage?: unknown }).sabotage === true;
+  const grinch = (body as { grinch?: unknown }).grinch === true;
 
   if (!isSessionId(sessionId)) {
     return Response.json(
@@ -27,7 +28,11 @@ export async function POST(request: Request) {
   try {
     await inngest.send(
       daveStarted.create(
-        { sessionId, ...(sabotage ? { sabotage: true } : {}) },
+        {
+          sessionId,
+          ...(sabotage ? { sabotage: true } : {}),
+          ...(grinch ? { grinch: true } : {}),
+        },
         { id: `dave-starts-${sessionId}` },
       ),
     );
