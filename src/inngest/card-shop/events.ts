@@ -20,6 +20,11 @@ export const cardRequested = eventType("card/requested", {
   schema: staticSchema<CardRequest>(),
 });
 
+/** Day 4, from `days/04-wait-for-a-human/src/events.ts`. */
+export const cardApproved = eventType("card/approved", {
+  schema: staticSchema<{ cardId: string }>(),
+});
+
 /** Day 3 invoke payload, from `days/03-split-the-work/src/events.ts`. */
 export const invokedWithText = invoke(
   staticSchema<{

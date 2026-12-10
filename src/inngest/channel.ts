@@ -38,6 +38,7 @@ export const phaseSchema = z.enum([
   "ideas",
   "critique",
   "finishing",
+  "approval",
   "done",
   "failed",
 ]);
@@ -56,9 +57,11 @@ export const timelineEntrySchema = z.object({
   awaitingJury: z.boolean(),
   awaitingWalkout: z.boolean(),
   awaitingRewrite: z.boolean(),
+  awaitingApproval: z.boolean(),
   preserveCounters: z.boolean(),
   cardLine: z.string(),
   imageUrl: z.string().optional(),
+  mailed: z.boolean().optional(),
 });
 
 export type TimelineEntry = z.infer<typeof timelineEntrySchema>;
@@ -103,9 +106,11 @@ export function timelineEntry(input: {
   awaitingJury?: boolean;
   awaitingWalkout?: boolean;
   awaitingRewrite?: boolean;
+  awaitingApproval?: boolean;
   preserveCounters?: boolean;
   cardLine?: string;
   imageUrl?: string;
+  mailed?: boolean;
 }): TimelineEntry {
   return {
     id: input.id,
@@ -121,9 +126,11 @@ export function timelineEntry(input: {
     awaitingJury: input.awaitingJury ?? false,
     awaitingWalkout: input.awaitingWalkout ?? false,
     awaitingRewrite: input.awaitingRewrite ?? false,
+    awaitingApproval: input.awaitingApproval ?? false,
     preserveCounters: input.preserveCounters ?? false,
     cardLine: input.cardLine ?? "",
     ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
+    ...(input.mailed === undefined ? {} : { mailed: input.mailed }),
   };
 }
 
