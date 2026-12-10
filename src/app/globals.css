@@ -316,6 +316,7 @@ button {
 .beat.awaiting-jury { border-left-color: var(--sea); }
 .beat.verdict { border-left-color: var(--pine); }
 .beat.finishing { border-left-color: #b85c38; }
+.beat.approval { border-left-color: var(--sea); }
 .beat.sitting { border-left-color: #8d5a2b; }
 .beat.printing { border-left-color: #3d6b8c; }
 .beat.rewriting { border-left-color: #8a4b6b; }

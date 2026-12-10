@@ -572,16 +572,16 @@ export const daveMakesCard = inngest.createFunction(
       ? `${greeting}\n\nLove, Dave`
       : cardLineFor(lawsuit.outcome);
 
-    // Days 1–3 of the course, after the side quests. create-card is their
-    // function: moderate, write-text, invoke render-image, deliver.
-    // The image chaos fails the first two calls with a 429 so the retry is
-    // visible, and write-text does not run again.
+    // Days 1–4 of the course, after the side quests. create-card moderates,
+    // writes once, invokes the flaky renderer, then waits for card/approved
+    // before deliver. The image chaos fails the first two calls with a 429.
     const shopClock = await step.run("clock-the-card-shop", () => ({
       hoursWasted: meters.hoursWasted,
       sentAt: Date.now(),
     }));
     const shopPrompt = event.data.grinch === true ? `${cardLine} grinch` : cardLine;
     let shopImage = "";
+    let shopStatus: "delivered" | "expired" | "" = "";
     try {
       const shop = await step.invoke("create-card", {
         function: createCard,
@@ -597,6 +597,7 @@ export const daveMakesCard = inngest.createFunction(
         },
       });
       shopImage = shop.image;
+      shopStatus = shop.status;
     } catch (error) {
       const message = errorText(error);
       if (!message.includes("Rejected")) throw error;
@@ -622,15 +623,22 @@ export const daveMakesCard = inngest.createFunction(
       timelineEntry({
         id: "the-card-is-done",
         emoji: "🎄",
-        title: "The card is finished.",
-        detail: shopImage
-          ? "One card. A pile of Dave-hours. The picture is the one the image API agreed to on the third try."
-          : "One card. A pile of Dave-hours. He is not going to talk about it, except he already wrote it down.",
+        title:
+          shopStatus === "expired"
+            ? "The draft expired. The card was not sent."
+            : "The card is finished.",
+        detail:
+          shopStatus === "expired"
+            ? "Dave waited. Nobody approved. deliver never ran."
+            : shopStatus === "delivered"
+              ? "The sender approved it. One card, mailed, after a pile of Dave-hours."
+              : "One card. A pile of Dave-hours. He is not going to talk about it, except he already wrote it down.",
         primitive: "step.run",
         meters,
         phase: "done",
         cardLine,
         imageUrl: shopImage || undefined,
+        mailed: shopStatus === "delivered",
       }),
     );
 

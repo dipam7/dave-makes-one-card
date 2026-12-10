@@ -84,7 +84,7 @@ function Lobby({
         <ProgressMeter progress={0} />
       </div>
       <div className="stage">
-        <Stationery progress={0} cardLine="" imageUrl="" done={false} />
+        <Stationery progress={0} cardLine="" imageUrl="" done={false} mailed={false} />
         <div>
           <p className="empty">
             The timeline is empty, which is the only calm moment in this
@@ -124,6 +124,9 @@ function LiveSession({
   const [rewriteError, setRewriteError] = useState<string | null>(null);
   const [sendingDraft, setSendingDraft] = useState(false);
   const [latestDraft, setLatestDraft] = useState<string | null>(null);
+  const [approvalError, setApprovalError] = useState<string | null>(null);
+  const [sendingApproval, setSendingApproval] = useState(false);
+  const [approvalSent, setApprovalSent] = useState(false);
   const listRef = useRef<HTMLOListElement>(null);
 
   const channel = useMemo(() => cardChannel({ sessionId }), [sessionId]);
@@ -146,6 +149,8 @@ function LiveSession({
   const awaitingJury = latest?.awaitingJury === true && !verdictSent;
   const awaitingWalkout = latest?.awaitingWalkout === true && !walkedOut;
   const awaitingRewrite = latest?.awaitingRewrite === true;
+  const awaitingApproval = latest?.awaitingApproval === true && !approvalSent;
+  const mailed = [...entries].reverse().find((entry) => entry.phase === "done")?.mailed === true;
 
   useEffect(() => {
     if (connectionStatus !== "open" || posted.current) return;
@@ -208,6 +213,19 @@ function LiveSession({
     }
   }
 
+  async function approveCard() {
+    setSendingApproval(true);
+    setApprovalError(null);
+    try {
+      await postCard("/api/card/approve", { cardId: sessionId }, "The yes would not leave his hand.");
+      setApprovalSent(true);
+    } catch (cause) {
+      setApprovalError(cause instanceof Error ? cause.message : "The yes would not leave his hand.");
+    } finally {
+      setSendingApproval(false);
+    }
+  }
+
   async function returnVerdict(verdict: Verdict) {
     setSendingVerdict(true);
     setJuryError(null);
@@ -262,6 +280,7 @@ function LiveSession({
           cardLine={cardLine}
           imageUrl={imageUrl}
           done={finished}
+          mailed={mailed}
         />
         <div className="timeline-wrap">
           <div className="toolbar">
@@ -353,6 +372,28 @@ function LiveSession({
             </div>
           ) : null}
 
+          {awaitingApproval ? (
+            <div className="prompt approval">
+              <h2>The draft is waiting.</h2>
+              <p>
+                The picture is done. Nothing goes to the porch until you say
+                yes. Ignore this and the draft expires, and nothing is sent.
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="choice"
+                  disabled={sendingApproval}
+                  onClick={() => void approveCard()}
+                >
+                  Approve the card
+                </button>
+              </div>
+              {approvalSent ? <p className="note">The yes is on its way to the drawer.</p> : null}
+              {approvalError ? <p className="error">{approvalError}</p> : null}
+            </div>
+          ) : null}
+
           {entries.length === 0 ? (
             <p className="empty">
               {connectionStatus === "open"
@@ -427,17 +468,19 @@ function Stationery({
   cardLine,
   imageUrl,
   done,
+  mailed,
 }: {
   progress: number;
   cardLine: string;
   imageUrl: string;
   done: boolean;
+  mailed: boolean;
 }) {
   return (
     <article className={done ? "stationery done" : "stationery"}>
       <header>
         <span>Holiday card</span>
-        <span className="wax">{done ? "SENT" : "WIP"}</span>
+        <span className="wax">{done ? (mailed ? "SENT" : "HELD") : "WIP"}</span>
       </header>
       {imageUrl ? (
         // The renderer returns a keyless SVG data URL. The text on it is the
