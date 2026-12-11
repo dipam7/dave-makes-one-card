@@ -215,6 +215,11 @@ button {
   text-transform: uppercase;
 }
 
+.wax.wax-long {
+  font-size: 0.58rem;
+  letter-spacing: 0.02em;
+}
+
 .wax {
   width: 54px;
   height: 54px;

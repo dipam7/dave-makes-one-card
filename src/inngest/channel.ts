@@ -58,10 +58,12 @@ export const timelineEntrySchema = z.object({
   awaitingWalkout: z.boolean(),
   awaitingRewrite: z.boolean(),
   awaitingApproval: z.boolean(),
+  awaitingDelivery: z.boolean(),
   preserveCounters: z.boolean(),
   cardLine: z.string(),
   imageUrl: z.string().optional(),
   mailed: z.boolean().optional(),
+  seal: z.enum(["held", "dated", "sent", "void"]).optional(),
 });
 
 export type TimelineEntry = z.infer<typeof timelineEntrySchema>;
@@ -107,10 +109,12 @@ export function timelineEntry(input: {
   awaitingWalkout?: boolean;
   awaitingRewrite?: boolean;
   awaitingApproval?: boolean;
+  awaitingDelivery?: boolean;
   preserveCounters?: boolean;
   cardLine?: string;
   imageUrl?: string;
   mailed?: boolean;
+  seal?: "held" | "dated" | "sent" | "void";
 }): TimelineEntry {
   return {
     id: input.id,
@@ -127,10 +131,12 @@ export function timelineEntry(input: {
     awaitingWalkout: input.awaitingWalkout ?? false,
     awaitingRewrite: input.awaitingRewrite ?? false,
     awaitingApproval: input.awaitingApproval ?? false,
+    awaitingDelivery: input.awaitingDelivery ?? false,
     preserveCounters: input.preserveCounters ?? false,
     cardLine: input.cardLine ?? "",
     ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
     ...(input.mailed === undefined ? {} : { mailed: input.mailed }),
+    ...(input.seal ? { seal: input.seal } : {}),
   };
 }
 

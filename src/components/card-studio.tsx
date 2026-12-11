@@ -84,7 +84,7 @@ function Lobby({
         <ProgressMeter progress={0} />
       </div>
       <div className="stage">
-        <Stationery progress={0} cardLine="" imageUrl="" done={false} mailed={false} />
+        <Stationery progress={0} cardLine="" imageUrl="" done={false} mailed={false} seal={undefined} />
         <div>
           <p className="empty">
             The timeline is empty, which is the only calm moment in this
@@ -127,6 +127,11 @@ function LiveSession({
   const [approvalError, setApprovalError] = useState<string | null>(null);
   const [sendingApproval, setSendingApproval] = useState(false);
   const [approvalSent, setApprovalSent] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [sendingCancel, setSendingCancel] = useState(false);
+  const [cancelSent, setCancelSent] = useState(false);
+  const [cleanupError, setCleanupError] = useState<string | null>(null);
+  const [sendingCleanup, setSendingCleanup] = useState(false);
   const listRef = useRef<HTMLOListElement>(null);
 
   const channel = useMemo(() => cardChannel({ sessionId }), [sessionId]);
@@ -150,7 +155,13 @@ function LiveSession({
   const awaitingWalkout = latest?.awaitingWalkout === true && !walkedOut;
   const awaitingRewrite = latest?.awaitingRewrite === true;
   const awaitingApproval = latest?.awaitingApproval === true && !approvalSent;
-  const mailed = [...entries].reverse().find((entry) => entry.phase === "done")?.mailed === true;
+  const seal = [...entries].reverse().find((entry) => entry.seal)?.seal;
+  const mailed = seal === "sent";
+  const holdingForDelivery =
+    entries.some((entry) => entry.awaitingDelivery) && seal !== "sent" && seal !== "void" && !cancelSent;
+  const canClean = entries.some(
+    (entry) => entry.id === "draft-is-waiting" || entry.id === "wait-for-delivery-date",
+  );
 
   useEffect(() => {
     if (connectionStatus !== "open" || posted.current) return;
@@ -210,6 +221,39 @@ function LiveSession({
       );
     } finally {
       setSendingDraft(false);
+    }
+  }
+
+  async function cancelCard() {
+    setSendingCancel(true);
+    setCancelError(null);
+    try {
+      await postCard(
+        "/api/card/cancel",
+        timedCard(sessionId, counters.hours),
+        "The card would not leave his hand.",
+      );
+      setCancelSent(true);
+    } catch (cause) {
+      setCancelError(cause instanceof Error ? cause.message : "The card would not leave his hand.");
+    } finally {
+      setSendingCancel(false);
+    }
+  }
+
+  async function cleanDrawer() {
+    setSendingCleanup(true);
+    setCleanupError(null);
+    try {
+      await postCard(
+        "/api/card/cleanup",
+        timedCard(sessionId, counters.hours),
+        "The drawer would not open.",
+      );
+    } catch (cause) {
+      setCleanupError(cause instanceof Error ? cause.message : "The drawer would not open.");
+    } finally {
+      setSendingCleanup(false);
     }
   }
 
@@ -281,6 +325,7 @@ function LiveSession({
           imageUrl={imageUrl}
           done={finished}
           mailed={mailed}
+          seal={seal}
         />
         <div className="timeline-wrap">
           <div className="toolbar">
@@ -394,6 +439,41 @@ function LiveSession({
             </div>
           ) : null}
 
+          {holdingForDelivery ? (
+            <div className="prompt approval">
+              <h2>The card is dated.</h2>
+              <p>
+                Dave is holding it until the delivery minute. Cancel it before
+                then and nothing is mailed.
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="choice"
+                  disabled={sendingCancel}
+                  onClick={() => void cancelCard()}
+                >
+                  Cancel the card
+                </button>
+              </div>
+              {cancelError ? <p className="error">{cancelError}</p> : null}
+            </div>
+          ) : null}
+
+          {canClean ? (
+            <div className="actions">
+              <button
+                type="button"
+                className="choice"
+                disabled={sendingCleanup}
+                onClick={() => void cleanDrawer()}
+              >
+                Clean the drawer
+              </button>
+              {cleanupError ? <p className="error">{cleanupError}</p> : null}
+            </div>
+          ) : null}
+
           {entries.length === 0 ? (
             <p className="empty">
               {connectionStatus === "open"
@@ -469,18 +549,21 @@ function Stationery({
   imageUrl,
   done,
   mailed,
+  seal,
 }: {
   progress: number;
   cardLine: string;
   imageUrl: string;
   done: boolean;
   mailed: boolean;
+  seal: "held" | "dated" | "sent" | "void" | undefined;
 }) {
+  const wax = waxLabel(done, mailed, seal);
   return (
     <article className={done ? "stationery done" : "stationery"}>
       <header>
         <span>Holiday card</span>
-        <span className="wax">{done ? (mailed ? "SENT" : "HELD") : "WIP"}</span>
+        <span className={wax.length > 4 ? "wax wax-long" : "wax"}>{wax}</span>
       </header>
       {imageUrl ? (
         // The renderer returns a keyless SVG data URL. The text on it is the
@@ -557,6 +640,22 @@ function badgeClass(primitive: TimelineEntry["primitive"]): string {
     default:
       return "";
   }
+}
+
+function waxLabel(
+  done: boolean,
+  mailed: boolean,
+  seal: "held" | "dated" | "sent" | "void" | undefined,
+): string {
+  if (seal === "void") return "VOID";
+  if (seal === "sent" || mailed) return "SENT";
+  if (seal === "dated") return "DATED";
+  if (done || seal === "held") return "HELD";
+  return "WIP";
+}
+
+function timedCard(sessionId: string, hoursWasted: number) {
+  return { cardId: sessionId, sessionId, hoursWasted, sentAt: Date.now() };
 }
 
 function greetingRequest(sessionId: string, draft: string, hoursWasted: number) {
