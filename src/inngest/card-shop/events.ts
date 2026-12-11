@@ -25,6 +25,30 @@ export const cardApproved = eventType("card/approved", {
   schema: staticSchema<{ cardId: string }>(),
 });
 
+/**
+ * Day 5, from `days/05-deliver-on-the-25th/src/events.ts`.
+ * `hoursWasted` and `sentAt` are optional so the timeline can show a Dave-hour.
+ */
+export type ScheduledCard = {
+  cardId: string;
+  to: string;
+  deliverAt: string;
+  hoursWasted?: number;
+  sentAt?: number;
+};
+
+export const cardScheduled = eventType("card/scheduled", {
+  schema: staticSchema<ScheduledCard>(),
+});
+
+export const cardDeleted = eventType("card/deleted", {
+  schema: staticSchema<{ cardId: string; hoursWasted?: number; sentAt?: number }>(),
+});
+
+export const cleanupRequested = eventType("drafts/cleanup.requested", {
+  schema: staticSchema<{ sessionId?: string; hoursWasted?: number; sentAt?: number }>(),
+});
+
 /** Day 3 invoke payload, from `days/03-split-the-work/src/events.ts`. */
 export const invokedWithText = invoke(
   staticSchema<{

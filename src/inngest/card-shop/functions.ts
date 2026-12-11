@@ -2,7 +2,14 @@ import { NonRetriableError } from "inngest";
 import { cardChannel, timelineEntry } from "@/inngest/channel";
 import { inngest } from "@/inngest/client";
 import { drafts } from "@/inngest/card-shop/drafts";
-import { cardApproved, cardRequested, invokedWithText } from "@/inngest/card-shop/events";
+import {
+  cardApproved,
+  cardDeleted,
+  cardRequested,
+  cardScheduled,
+  cleanupRequested,
+  invokedWithText,
+} from "@/inngest/card-shop/events";
 import { checkPrompt, notifySender, renderImage, sendCard, writeCard } from "@/inngest/card-shop/fakes";
 import { hoursAtPublish } from "@/inngest/story";
 
@@ -18,7 +25,10 @@ import { hoursAtPublish } from "@/inngest/story";
  * does not spend the parent's retry budget.
  * Day 4 (`days/04-wait-for-a-human/src/functions.ts`): `save-draft`, then
  * `wait-for-approval` on `card/approved`. A timeout expires the draft and
- * skips `deliver`.
+ * skips delivery.
+ * Day 5 (`days/05-deliver-on-the-25th/src/functions.ts`): after a yes,
+ * `schedule-delivery` sleeps until `deliverAt` and `cancelOn` `card/deleted`
+ * stops it. `cleanup-drafts` runs nightly or on `drafts/cleanup.requested`.
  *
  * Step ids, the invoke id, the event name, and the error string match the
  * course. The timeline rows are Dave's copy on top of those steps.
@@ -26,6 +36,10 @@ import { hoursAtPublish } from "@/inngest/story";
  * Their timeout is `process.env.DRAFT_TTL ?? "48h"`. An unset `DRAFT_TTL`
  * waits 45 real seconds so the live demo can show expiry. Set `DRAFT_TTL`
  * (for example `48h`) to use their window. It is not required.
+ *
+ * Their delivery date is whenever the sender picks. An unset `DELIVER_IN`
+ * schedules 35 real seconds out so the demo can show the sleep and a cancel.
+ * Set `DELIVER_IN` (for example `14d`) for a real holiday. It is not required.
  */
 export const renderCardImage = inngest.createFunction(
   {
@@ -129,7 +143,7 @@ export const createCard = inngest.createFunction(
         id: "draft-approved",
         emoji: "✅",
         title: "The sender said yes.",
-        detail: "card/approved matched data.cardId. The drawer opens, and then deliver runs.",
+        detail: "card/approved matched data.cardId. The card is dated, and schedule-delivery holds it.",
         primitive: "step.waitForEvent",
         meters: {
           hoursWasted: hoursAtPublish(event.data.hoursWasted ?? 0, event.data.sentAt ?? 0),
@@ -140,8 +154,165 @@ export const createCard = inngest.createFunction(
       }),
     );
 
-    await step.run("deliver", () => sendCard(event.data));
+    const dated = await step.run("date-the-card", () => ({
+      deliverAt: new Date(Date.now() + deliverDelayMs(process.env.DELIVER_IN ?? "35s")).toISOString(),
+    }));
 
-    return { status: "delivered" as const, text: card.text, image: image.url };
+    await step.sendEvent(
+      "schedule-the-card",
+      cardScheduled.create({
+        cardId: event.data.cardId,
+        to: event.data.to,
+        deliverAt: dated.deliverAt,
+        hoursWasted: event.data.hoursWasted,
+        sentAt: event.data.sentAt,
+      }),
+    );
+
+    return {
+      status: "scheduled" as const,
+      text: card.text,
+      image: image.url,
+      deliverAt: dated.deliverAt,
+    };
   },
 );
+
+/**
+ * Day 5, from `days/05-deliver-on-the-25th/src/functions.ts`.
+ * Sleep until the date. `cancelOn` ends the run if this card is deleted,
+ * and `deliver` never runs.
+ */
+export const scheduleDelivery = inngest.createFunction(
+  {
+    id: "schedule-delivery",
+    triggers: [cardScheduled],
+    cancelOn: [{ event: cardDeleted, match: "data.cardId" }],
+  },
+  async ({ event, step }) => {
+    const channel = cardChannel({ sessionId: event.data.cardId });
+    const meters = {
+      hoursWasted: hoursAtPublish(event.data.hoursWasted ?? 0, event.data.sentAt ?? 0),
+      cardProgress: 0,
+    };
+
+    await step.realtime.publish(
+      "announce-the-date",
+      channel.timeline,
+      timelineEntry({
+        id: "wait-for-delivery-date",
+        emoji: "📅",
+        title: "Dave is holding the card until the delivery minute.",
+        detail: `step.sleepUntil waits for ${event.data.deliverAt}. cancelOn is listening for card/deleted on this cardId. Nothing is mailed yet.`,
+        primitive: "step.sleep",
+        meters,
+        phase: "approval",
+        awaitingDelivery: true,
+        preserveCounters: true,
+        seal: "dated",
+      }),
+    );
+
+    await step.sleepUntil("wait-for-delivery-date", event.data.deliverAt);
+
+    await step.realtime.publish(
+      "the-delivery-minute",
+      channel.timeline,
+      timelineEntry({
+        id: "the-delivery-minute",
+        emoji: "🎄",
+        title: "The delivery minute arrived.",
+        detail: "sleepUntil woke up. cancelOn did not fire. deliver runs now.",
+        primitive: "step.sleep",
+        meters: {
+          hoursWasted: hoursAtPublish(event.data.hoursWasted ?? 0, event.data.sentAt ?? 0),
+          cardProgress: 0,
+        },
+        phase: "done",
+        preserveCounters: true,
+        mailed: true,
+        seal: "sent",
+      }),
+    );
+
+    await step.run("deliver", () => sendCard(event.data));
+  },
+);
+
+/**
+ * The delete event is what `cancelOn` listens for. This sibling only tells
+ * the timeline, so the wax can say VOID. It does not deliver anything.
+ */
+export const noteCardDeleted = inngest.createFunction(
+  {
+    id: "note-card-deleted",
+    triggers: [cardDeleted],
+  },
+  async ({ event, step }) => {
+    const channel = cardChannel({ sessionId: event.data.cardId });
+    await step.realtime.publish(
+      "card-cancelled",
+      channel.timeline,
+      timelineEntry({
+        id: "card-cancelled",
+        emoji: "🗑️",
+        title: "The sender deleted the card. Nothing was sent.",
+        detail: "cancelOn matched data.cardId and ended schedule-delivery. deliver did not run.",
+        primitive: "cancelOn",
+        meters: {
+          hoursWasted: hoursAtPublish(event.data.hoursWasted ?? 0, event.data.sentAt ?? 0),
+          cardProgress: 0,
+        },
+        phase: "failed",
+        preserveCounters: true,
+        seal: "void",
+      }),
+    );
+  },
+);
+
+/** Day 5 nightly cleanup, or on demand via `drafts/cleanup.requested`. */
+export const cleanupDrafts = inngest.createFunction(
+  {
+    id: "cleanup-drafts",
+    triggers: [{ cron: "TZ=America/New_York 0 3 * * *" }, cleanupRequested],
+  },
+  async ({ event, step }) => {
+    const deleted = await step.run("delete-stale", () => drafts.deleteOlderThan("7d"));
+    const data = cleanupData(event.data);
+    if (data?.sessionId) {
+      await step.realtime.publish(
+        "drawer-cleaned",
+        cardChannel({ sessionId: data.sessionId }).timeline,
+        timelineEntry({
+          id: `drawer-cleaned-${data.sentAt ?? "cron"}`,
+          emoji: "🧹",
+          title: `The drawer was cleaned. ${deleted} stale draft${deleted === 1 ? "" : "s"} removed.`,
+          detail:
+            "cleanup-drafts ran on drafts/cleanup.requested. The cron is TZ=America/New_York 0 3 * * *, which is 3am. This click is the on-demand trigger.",
+          primitive: "step.run",
+          meters: {
+            hoursWasted: hoursAtPublish(data.hoursWasted ?? 0, data.sentAt ?? 0),
+            cardProgress: 0,
+          },
+          phase: "finishing",
+          preserveCounters: true,
+        }),
+      );
+    }
+    return { deleted };
+  },
+);
+
+const UNIT_MS: Record<string, number> = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 };
+
+function cleanupData(data: unknown): { sessionId?: string; hoursWasted?: number; sentAt?: number } | null {
+  if (!data || typeof data !== "object" || !("sessionId" in data)) return null;
+  return data as { sessionId?: string; hoursWasted?: number; sentAt?: number };
+}
+
+function deliverDelayMs(raw: string): number {
+  const match = /^(\d+)([smhd])$/.exec(raw.trim());
+  if (!match) return 35_000;
+  return Number(match[1]) * UNIT_MS[match[2]];
+}

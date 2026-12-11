@@ -572,16 +572,16 @@ export const daveMakesCard = inngest.createFunction(
       ? `${greeting}\n\nLove, Dave`
       : cardLineFor(lawsuit.outcome);
 
-    // Days 1–4 of the course, after the side quests. create-card moderates,
-    // writes once, invokes the flaky renderer, then waits for card/approved
-    // before deliver. The image chaos fails the first two calls with a 429.
+    // Days 1–5. create-card moderates, writes once, invokes the flaky
+    // renderer, waits for approval, then schedules delivery. The image chaos
+    // fails the first two calls with a 429.
     const shopClock = await step.run("clock-the-card-shop", () => ({
       hoursWasted: meters.hoursWasted,
       sentAt: Date.now(),
     }));
     const shopPrompt = event.data.grinch === true ? `${cardLine} grinch` : cardLine;
     let shopImage = "";
-    let shopStatus: "delivered" | "expired" | "" = "";
+    let shopStatus: "scheduled" | "expired" | "" = "";
     try {
       const shop = await step.invoke("create-card", {
         function: createCard,
@@ -626,19 +626,23 @@ export const daveMakesCard = inngest.createFunction(
         title:
           shopStatus === "expired"
             ? "The draft expired. The card was not sent."
-            : "The card is finished.",
+            : shopStatus === "scheduled"
+              ? "The card is dated. Dave is holding it."
+              : "The card is finished.",
         detail:
           shopStatus === "expired"
             ? "Dave waited. Nobody approved. deliver never ran."
-            : shopStatus === "delivered"
-              ? "The sender approved it. One card, mailed, after a pile of Dave-hours."
+            : shopStatus === "scheduled"
+              ? "The sender said yes. schedule-delivery is asleep until the delivery minute. Cancel the card before then and nothing is mailed."
               : "One card. A pile of Dave-hours. He is not going to talk about it, except he already wrote it down.",
         primitive: "step.run",
         meters,
         phase: "done",
         cardLine,
         imageUrl: shopImage || undefined,
-        mailed: shopStatus === "delivered",
+        mailed: false,
+        awaitingDelivery: shopStatus === "scheduled",
+        seal: shopStatus === "scheduled" ? "dated" : shopStatus === "expired" ? "held" : undefined,
       }),
     );
 
