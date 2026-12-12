@@ -6,6 +6,7 @@ import {
   nextCallNumber,
 } from "@/inngest/card-shop/chaos";
 import { inngest } from "@/inngest/client";
+import { isSessionId } from "@/lib/session";
 import { hoursAtPublish } from "@/inngest/story";
 
 export type WriteCardInput = { prompt: string; cardId?: string; tone?: string; variant?: string };
@@ -177,7 +178,8 @@ async function note(input: {
   clock?: { hoursWasted: number; sentAt: number };
 }): Promise<void> {
   const cardId = input.cardId ?? currentCardId();
-  if (!cardId) return;
+  // Lane bursts use short card ids (a1, b1). Those are not timeline sessions.
+  if (!cardId || !isSessionId(cardId)) return;
   const clock = input.clock ?? currentClock();
   try {
     await inngest.realtime.publish(

@@ -15,6 +15,7 @@ export function CardStudio() {
   const sabotage = params.get("sabotage") === "1";
   const grinch = params.get("grinch") === "1";
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [lanes, setLanes] = useState(params.get("lanes") === "1");
 
   return (
     <main className="desk">
@@ -42,13 +43,21 @@ export function CardStudio() {
             sessionId={sessionId}
             sabotage={sabotage}
             grinch={grinch}
+            lanes={lanes}
             onReset={() => setSessionId(null)}
           />
         ) : (
           <Lobby
             sabotage={sabotage}
             grinch={grinch}
-            onStart={() => setSessionId(crypto.randomUUID())}
+            onStart={() => {
+              setLanes(false);
+              setSessionId(crypto.randomUUID());
+            }}
+            onLanes={() => {
+              setLanes(true);
+              setSessionId(crypto.randomUUID());
+            }}
           />
         )}
       </div>
@@ -60,10 +69,12 @@ function Lobby({
   sabotage,
   grinch,
   onStart,
+  onLanes,
 }: {
   sabotage: boolean;
   grinch: boolean;
   onStart: () => void;
+  onLanes: () => void;
 }) {
   return (
     <section className="sheet">
@@ -95,6 +106,9 @@ function Lobby({
             <button type="button" className="primary" onClick={onStart}>
               Dave starts the card
             </button>
+            <button type="button" className="choice" onClick={onLanes}>
+              Watch the shop lanes
+            </button>
           </div>
         </div>
       </div>
@@ -106,11 +120,13 @@ function LiveSession({
   sessionId,
   sabotage,
   grinch,
+  lanes,
   onReset,
 }: {
   sessionId: string;
   sabotage: boolean;
   grinch: boolean;
+  lanes: boolean;
   onReset: () => void;
 }) {
   const posted = useRef(false);
@@ -132,6 +148,10 @@ function LiveSession({
   const [cancelSent, setCancelSent] = useState(false);
   const [cleanupError, setCleanupError] = useState<string | null>(null);
   const [sendingCleanup, setSendingCleanup] = useState(false);
+  const [laneMode, setLaneMode] = useState<"keyed" | "shared">("keyed");
+  const [sendingBurst, setSendingBurst] = useState(false);
+  const [burstError, setBurstError] = useState<string | null>(null);
+  const [burstSent, setBurstSent] = useState(false);
   const listRef = useRef<HTMLOListElement>(null);
 
   const channel = useMemo(() => cardChannel({ sessionId }), [sessionId]);
@@ -162,8 +182,11 @@ function LiveSession({
   const canClean = entries.some(
     (entry) => entry.id === "draft-is-waiting" || entry.id === "wait-for-delivery-date",
   );
+  const laneRows = entries.filter((entry) => entry.id.startsWith("lane-"));
+  const grandmaPosition = laneRows.findIndex((entry) => entry.id === "lane-b1") + 1;
 
   useEffect(() => {
+    if (lanes) return;
     if (connectionStatus !== "open" || posted.current) return;
     posted.current = true;
 
@@ -184,7 +207,7 @@ function LiveSession({
         posted.current = false;
         setStartError("Dave could not reach the workshop.");
       });
-  }, [connectionStatus, grinch, sabotage, sessionId]);
+  }, [connectionStatus, grinch, lanes, sabotage, sessionId]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -221,6 +244,25 @@ function LiveSession({
       );
     } finally {
       setSendingDraft(false);
+    }
+  }
+
+  async function floodTheShop() {
+    setSendingBurst(true);
+    setBurstError(null);
+    try {
+      await postCard(
+        "/api/card/burst",
+        { sessionId, lane: laneMode },
+        "The neighbor could not get the pile through the door.",
+      );
+      setBurstSent(true);
+    } catch (cause) {
+      setBurstError(
+        cause instanceof Error ? cause.message : "The neighbor could not get the pile through the door.",
+      );
+    } finally {
+      setSendingBurst(false);
     }
   }
 
@@ -457,6 +499,58 @@ function LiveSession({
                 </button>
               </div>
               {cancelError ? <p className="error">{cancelError}</p> : null}
+            </div>
+          ) : null}
+
+          {lanes ? (
+            <div className="prompt approval">
+              <h2>Five slots in the shop.</h2>
+              <p>
+                The neighbor in 4B sends 20 cards at once. Grandma sends one
+                card, two seconds later. With a lane, she is among the first
+                six mailings. On one shared line, she waits until 13 or later.
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="choice"
+                  disabled={burstSent}
+                  onClick={() => setLaneMode("keyed")}
+                >
+                  Each account gets a lane
+                </button>
+                <button
+                  type="button"
+                  className="choice"
+                  disabled={burstSent}
+                  onClick={() => setLaneMode("shared")}
+                >
+                  One shared line
+                </button>
+              </div>
+              <p className="note">
+                {laneMode === "keyed"
+                  ? "Keyed: 5 slots total, 2 per account."
+                  : "Shared: 5 slots, first come, first served."}
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={sendingBurst || burstSent || connectionStatus !== "open"}
+                  onClick={() => void floodTheShop()}
+                >
+                  The neighbor floods the shop
+                </button>
+              </div>
+              {grandmaPosition > 0 ? (
+                <p className="note" data-b1-position={grandmaPosition}>
+                  Grandma&apos;s card b1 is delivery #{grandmaPosition} of {laneRows.length}.
+                </p>
+              ) : burstSent ? (
+                <p className="note">The pile is in. Grandma&apos;s card has not been mailed yet.</p>
+              ) : null}
+              {burstError ? <p className="error">{burstError}</p> : null}
             </div>
           ) : null}
 

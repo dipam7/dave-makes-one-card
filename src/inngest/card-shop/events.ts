@@ -49,6 +49,32 @@ export const cleanupRequested = eventType("drafts/cleanup.requested", {
   schema: staticSchema<{ sessionId?: string; hoursWasted?: number; sentAt?: number }>(),
 });
 
+/**
+ * Day 6 card, from `days/06-one-user-per-lane/src/events.ts`.
+ * `sessionId` is only so this app can draw the delivery order on one timeline.
+ * The concurrency key is `accountId`, as in their function.
+ */
+export type BurstCard = {
+  cardId: string;
+  prompt: string;
+  to: string;
+  accountId: string;
+  sessionId?: string;
+};
+
+/**
+ * Their keyed function listens on `card/requested`. This app's Days 1–5
+ * `create-card` already owns that event, so the burst uses `card/burst.requested`
+ * and their `card/requested.before` name for the shared lane.
+ */
+export const cardBurstRequested = eventType("card/burst.requested", {
+  schema: staticSchema<BurstCard>(),
+});
+
+export const cardRequestedBefore = eventType("card/requested.before", {
+  schema: staticSchema<BurstCard>(),
+});
+
 /** Day 3 invoke payload, from `days/03-split-the-work/src/events.ts`. */
 export const invokedWithText = invoke(
   staticSchema<{

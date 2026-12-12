@@ -26,7 +26,7 @@ In a second terminal, point the Inngest Dev Server at the app:
 npx inngest-cli@latest dev -u http://localhost:3000/api/inngest
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the card**. That creates a session and sends `card/dave.started`. The live timeline follows the side quests. When the jury is out, send them back, or wait two real minutes for a mistrial. After the lawsuit he sits for a portrait (**Dave walks out** cancels it), rewrites the greeting (only the last click sticks), spams a throttled print shop, and queues errands at one store. Then he announces the card, files drafts Grandma can cut in front of, spills ideas into batches, and survives a local fake critic. When the picture is done, **Approve the card** dates it. **Cancel the card** before the delivery minute and nothing is mailed. Ignore it for about 35 seconds and it is delivered. Ignore the approval button for about 45 seconds and the draft expires with nothing sent. **Clean the drawer** runs the nightly cleanup on demand. The Dev Server UI is at [http://localhost:8288](http://localhost:8288). `?sabotage=1` fails the run on purpose so `onFailure` can call Dave's lawyer. `?grinch=1` is rejected before a draft exists.
+Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the card**. That creates a session and sends `card/dave.started`. The live timeline follows the side quests. When the jury is out, send them back, or wait two real minutes for a mistrial. After the lawsuit he sits for a portrait (**Dave walks out** cancels it), rewrites the greeting (only the last click sticks), spams a throttled print shop, and queues errands at one store. Then he announces the card, files drafts Grandma can cut in front of, spills ideas into batches, and survives a local fake critic. When the picture is done, **Approve the card** dates it. **Cancel the card** before the delivery minute and nothing is mailed. Ignore it for about 35 seconds and it is delivered. Ignore the approval button for about 45 seconds and the draft expires with nothing sent. **Clean the drawer** runs the nightly cleanup on demand. **Watch the shop lanes** is the Day 6 burst: the neighbor's 20 cards, then Grandma's one. The Dev Server UI is at [http://localhost:8288](http://localhost:8288). `?sabotage=1` fails the run on purpose so `onFailure` can call Dave's lawyer. `?grinch=1` is rejected before a draft exists.
 
 ## 12-primitive mapping
 
@@ -47,7 +47,7 @@ Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the 
 
 All twelve are in the card. The critic is a local function, not a hosted model.
 
-## 12 Days of Workflows, days 1–5
+## 12 Days of Workflows, days 1–6
 
 The published lessons are taken from [inngest/12-days-of-workflows](https://github.com/inngest/12-days-of-workflows) and run at the end of Dave's card, after the twelve side quests. Their step names, the `card/requested` event, and `render-card-image` (`retries: 10`, invoked as `render-image`) are the course's. Dave's copy and the realtime timeline sit on top. Providers are the course's fakes: no API key. `?grinch=1` is rejected in `moderate`, before any draft.
 
@@ -58,12 +58,15 @@ The published lessons are taken from [inngest/12-days-of-workflows](https://gith
 | 3 | Split the work | `days/03-split-the-work/src/functions.ts` | `src/inngest/card-shop/functions.ts` (`renderCardImage`) |
 | 4 | Wait for event | `days/04-wait-for-a-human/src/functions.ts` | `src/inngest/card-shop/functions.ts` (`save-draft`, `wait-for-approval`, `expire-draft`) |
 | 5 | Sleep and cancel | `days/05-deliver-on-the-25th/src/functions.ts` | `src/inngest/card-shop/functions.ts` (`scheduleDelivery`, `cleanupDrafts`) |
+| 6 | Concurrency keys | `days/06-one-user-per-lane/src/functions.ts` | `src/inngest/card-shop/lanes.ts` (`createCardLane`, `createCardBefore`) |
 
 Day 4 waits on `card/approved` with `match: "data.cardId"`. **Approve the card** sends that event (`POST /api/card/approve`). Ignore the button and, after about 45 seconds, `expire-draft` runs and nothing is sent. The course default is `process.env.DRAFT_TTL ?? "48h"`. This app uses 45 seconds when `DRAFT_TTL` is unset. Set `DRAFT_TTL=48h` for their two-day window. It is not required.
 
 Day 5, after that yes, sends `card/scheduled` and `schedule-delivery` runs `step.sleepUntil("wait-for-delivery-date", deliverAt)` with `cancelOn` on `card/deleted` matched by `data.cardId`. **Cancel the card** (`POST /api/card/cancel`) ends the sleep and nothing is mailed; the wax says VOID. Leave it and the card is delivered. Their date is the sender's choice. An unset `DELIVER_IN` schedules 35 real seconds out. Set `DELIVER_IN` (for example `14d`) for a longer hold. It is not required. **Clean the drawer** sends `drafts/cleanup.requested`, the same function as the cron `TZ=America/New_York 0 3 * * *`.
 
-Days 6–12 are in the course repo and still locked on the event page. The side quests already in this app cover those primitives with Dave's own step names. They are not rewritten to match unpublished cards.
+Day 6 is a separate burst, so it does not replace the Days 1–5 `create-card`. **Watch the shop lanes** sends 20 cards from the neighbor (account `a`) and, two seconds later, Grandma's one card `b1` (account `b`). **Each account gets a lane** uses their concurrency array: 5 slots total, 2 per `event.data.accountId`. Grandma is mailed in position 1–6. **One shared line** is their `create-card-before` with `concurrency: { limit: 5 }`, and Grandma lands at position 13 or later. The steps are still `write-text`, `render-image`, and `deliver`. Their keyed function listens on `card/requested`; this app's main card already owns that event, so the keyed burst is `card/burst.requested`. The shared lane uses their `card/requested.before`. Image rate limiting stays off. That lesson is Day 7.
+
+Days 7–12 are in the course repo and still locked on the event page. The side quests already in this app cover those primitives with Dave's own step names. They are not rewritten to match unpublished cards.
 
 The image is a keyless SVG data URL from `src/inngest/card-shop/fakes.ts`. The first two calls throw `RetryAfterError("LLM rate limited", …)` and the third draws the card. `write-text` runs once. No new environment variable is required.
 
