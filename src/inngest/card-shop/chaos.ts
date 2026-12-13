@@ -21,6 +21,7 @@ export type Chaos = { llm?: ChaosSpec; image?: ChaosSpec; mail?: ChaosSpec };
 
 type RunStore = {
   cardId?: string;
+  sessionId?: string;
   chaos?: Chaos;
   hoursWasted?: number;
   sentAt?: number;
@@ -37,12 +38,14 @@ function storeFrom(args: {
 }): RunStore {
   const data = (args.ctx.event?.data ?? {}) as {
     cardId?: unknown;
+    sessionId?: unknown;
     chaos?: Chaos;
     hoursWasted?: unknown;
     sentAt?: unknown;
   };
   return {
     cardId: typeof data.cardId === "string" ? data.cardId : undefined,
+    sessionId: typeof data.sessionId === "string" ? data.sessionId : undefined,
     chaos: data.chaos,
     hoursWasted: typeof data.hoursWasted === "number" ? data.hoursWasted : undefined,
     sentAt: typeof data.sentAt === "number" ? data.sentAt : undefined,
@@ -84,6 +87,7 @@ function withRunStore(data: Record<string, unknown> | undefined): Record<string,
   if (!store) return data ?? {};
   return {
     ...(store.cardId ? { cardId: store.cardId } : {}),
+    ...(store.sessionId ? { sessionId: store.sessionId } : {}),
     ...(store.chaos ? { chaos: store.chaos } : {}),
     ...(typeof store.hoursWasted === "number"
       ? { hoursWasted: store.hoursWasted, sentAt: store.sentAt }
@@ -94,6 +98,14 @@ function withRunStore(data: Record<string, unknown> | undefined): Record<string,
 
 export function currentCardId(): string | undefined {
   return runStore.getStore()?.cardId;
+}
+
+export function currentSessionId(): string | undefined {
+  return runStore.getStore()?.sessionId;
+}
+
+export function currentFnId(): string | undefined {
+  return runStore.getStore()?.fn;
 }
 
 export function currentClock(): { hoursWasted: number; sentAt: number } {

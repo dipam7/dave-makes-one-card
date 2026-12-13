@@ -11,6 +11,7 @@ import {
   scheduleDelivery,
 } from "@/inngest/card-shop/functions";
 import { createCardBefore, createCardLane } from "@/inngest/card-shop/lanes";
+import { createCardRate, createCardRateBefore, renderCardImageBefore } from "@/inngest/card-shop/rate";
 import { daveMakesCard } from "@/inngest/functions/dave-makes-card";
 import { daveVPenCo } from "@/inngest/functions/dave-v-pen-co";
 import { draftQueue } from "@/inngest/functions/draft-queue";
@@ -29,6 +30,9 @@ export const functions = [
   cleanupDrafts,
   createCardLane,
   createCardBefore,
+  createCardRate,
+  createCardRateBefore,
+  renderCardImageBefore,
   daveVPenCo,
   oilPortrait,
   printShop,

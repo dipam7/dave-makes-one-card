@@ -75,6 +75,26 @@ export const cardRequestedBefore = eventType("card/requested.before", {
   schema: staticSchema<BurstCard>(),
 });
 
+/**
+ * Day 7 burst. Their fixed path uses `card/requested` and the before path
+ * uses `card/requested.before`. Both names are already taken (Days 1–5 and
+ * Day 6), so these are `card/rate.requested` and `card/rate.requested.before`.
+ */
+export type RateCard = {
+  cardId: string;
+  prompt: string;
+  to: string;
+  sessionId?: string;
+};
+
+export const cardRateRequested = eventType("card/rate.requested", {
+  schema: staticSchema<RateCard>(),
+});
+
+export const cardRateRequestedBefore = eventType("card/rate.requested.before", {
+  schema: staticSchema<RateCard>(),
+});
+
 /** Day 3 invoke payload, from `days/03-split-the-work/src/events.ts`. */
 export const invokedWithText = invoke(
   staticSchema<{

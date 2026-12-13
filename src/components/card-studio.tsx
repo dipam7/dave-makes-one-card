@@ -16,6 +16,7 @@ export function CardStudio() {
   const grinch = params.get("grinch") === "1";
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [lanes, setLanes] = useState(params.get("lanes") === "1");
+  const [ink, setInk] = useState(params.get("ink") === "1");
 
   return (
     <main className="desk">
@@ -44,6 +45,7 @@ export function CardStudio() {
             sabotage={sabotage}
             grinch={grinch}
             lanes={lanes}
+            ink={ink}
             onReset={() => setSessionId(null)}
           />
         ) : (
@@ -52,10 +54,17 @@ export function CardStudio() {
             grinch={grinch}
             onStart={() => {
               setLanes(false);
+              setInk(false);
               setSessionId(crypto.randomUUID());
             }}
             onLanes={() => {
               setLanes(true);
+              setInk(false);
+              setSessionId(crypto.randomUUID());
+            }}
+            onInk={() => {
+              setLanes(false);
+              setInk(true);
               setSessionId(crypto.randomUUID());
             }}
           />
@@ -70,11 +79,13 @@ function Lobby({
   grinch,
   onStart,
   onLanes,
+  onInk,
 }: {
   sabotage: boolean;
   grinch: boolean;
   onStart: () => void;
   onLanes: () => void;
+  onInk: () => void;
 }) {
   return (
     <section className="sheet">
@@ -109,6 +120,9 @@ function Lobby({
             <button type="button" className="choice" onClick={onLanes}>
               Watch the shop lanes
             </button>
+            <button type="button" className="choice" onClick={onInk}>
+              Watch the ink desk
+            </button>
           </div>
         </div>
       </div>
@@ -121,12 +135,14 @@ function LiveSession({
   sabotage,
   grinch,
   lanes,
+  ink,
   onReset,
 }: {
   sessionId: string;
   sabotage: boolean;
   grinch: boolean;
   lanes: boolean;
+  ink: boolean;
   onReset: () => void;
 }) {
   const posted = useRef(false);
@@ -152,6 +168,9 @@ function LiveSession({
   const [sendingBurst, setSendingBurst] = useState(false);
   const [burstError, setBurstError] = useState<string | null>(null);
   const [burstSent, setBurstSent] = useState(false);
+  const [sendingRush, setSendingRush] = useState(false);
+  const [rushError, setRushError] = useState<string | null>(null);
+  const [rushSent, setRushSent] = useState(false);
   const listRef = useRef<HTMLOListElement>(null);
 
   const channel = useMemo(() => cardChannel({ sessionId }), [sessionId]);
@@ -184,9 +203,12 @@ function LiveSession({
   );
   const laneRows = entries.filter((entry) => entry.id.startsWith("lane-"));
   const grandmaPosition = laneRows.findIndex((entry) => entry.id === "lane-b1") + 1;
+  const rateRendered = entries.filter((entry) => entry.id.startsWith("rate-render-")).length;
+  const rateLimited = entries.filter((entry) => entry.id.startsWith("rate-429-")).length;
+  const rateDelivered = entries.filter((entry) => entry.id.startsWith("rate-deliver-")).length;
 
   useEffect(() => {
-    if (lanes) return;
+    if (lanes || ink) return;
     if (connectionStatus !== "open" || posted.current) return;
     posted.current = true;
 
@@ -207,7 +229,7 @@ function LiveSession({
         posted.current = false;
         setStartError("Dave could not reach the workshop.");
       });
-  }, [connectionStatus, grinch, lanes, sabotage, sessionId]);
+  }, [connectionStatus, grinch, ink, lanes, sabotage, sessionId]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -244,6 +266,23 @@ function LiveSession({
       );
     } finally {
       setSendingDraft(false);
+    }
+  }
+
+  async function rushTheDesk(mode: "throttled" | "open") {
+    setSendingRush(true);
+    setRushError(null);
+    try {
+      await postCard(
+        "/api/card/rate",
+        { sessionId, mode },
+        "The ink desk would not take the pile.",
+      );
+      setRushSent(true);
+    } catch (cause) {
+      setRushError(cause instanceof Error ? cause.message : "The ink desk would not take the pile.");
+    } finally {
+      setSendingRush(false);
     }
   }
 
@@ -551,6 +590,39 @@ function LiveSession({
                 <p className="note">The pile is in. Grandma&apos;s card has not been mailed yet.</p>
               ) : null}
               {burstError ? <p className="error">{burstError}</p> : null}
+            </div>
+          ) : null}
+
+          {ink ? (
+            <div className="prompt approval">
+              <h2>Five pictures per ten seconds.</h2>
+              <p>
+                Fifteen cards hit the ink desk at once. The desk allows 5 calls
+                per 10 seconds. Throttle starts 4 renders per 10 seconds, just
+                under that. Without it, the rest bounce off with a 429.
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={sendingRush || rushSent || connectionStatus !== "open"}
+                  onClick={() => void rushTheDesk("throttled")}
+                >
+                  Throttle the ink
+                </button>
+                <button
+                  type="button"
+                  className="choice"
+                  disabled={sendingRush || rushSent || connectionStatus !== "open"}
+                  onClick={() => void rushTheDesk("open")}
+                >
+                  Let them all rush
+                </button>
+              </div>
+              <p className="note" data-rate-rendered={rateRendered} data-rate-limited={rateLimited} data-rate-delivered={rateDelivered}>
+                Drew {rateRendered}. 429s {rateLimited}. Delivered {rateDelivered}.
+              </p>
+              {rushError ? <p className="error">{rushError}</p> : null}
             </div>
           ) : null}
 

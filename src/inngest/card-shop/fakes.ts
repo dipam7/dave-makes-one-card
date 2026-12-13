@@ -3,8 +3,12 @@ import {
   chaosFailure,
   currentCardId,
   currentClock,
+  currentAttempt,
+  currentFnId,
+  currentSessionId,
   nextCallNumber,
 } from "@/inngest/card-shop/chaos";
+import { ProviderError } from "@/inngest/card-shop/errors";
 import { inngest } from "@/inngest/client";
 import { isSessionId } from "@/lib/session";
 import { hoursAtPublish } from "@/inngest/story";
@@ -59,14 +63,29 @@ export async function writeCard(input: WriteCardInput): Promise<CardText> {
  * `{ url }` out. The course returns an example.com URL. We return a keyless
  * SVG data URL so the finished card can show the drawing.
  *
- * The course fake also rate-limits with a token bucket (`IMAGE_RATE`, default
- * 5/10s). That bucket is a later-day demo. This copy only fails when the
- * run's chaos spec says so, which is how days 1 and 3 script the flaky API.
+ * Day 7 ports their token bucket (`IMAGE_RATE`, default `5/10s`: burst of 5,
+ * then one call every 2 seconds). It runs only inside `render-card-image` and
+ * `render-card-image-before`. Day 6's lanes call `renderImage` from other
+ * functions, so they stay unlimited, which is their `IMAGE_RATE=off`.
+ * Days 1 and 3 still fail from the chaos spec after the bucket allows the call.
+ *
+ * The bucket lives in this process. Inngest's throttle is shared across
+ * Vercel instances; this Map is not. See the comment on `takeRateSlot`.
  */
 export async function renderImage(input: { text: string }): Promise<{ url: string }> {
   const cardId = currentCardId();
   const call = nextCallNumber("image");
   const label = `[image] renderImage ${cardId ?? "-"}`;
+
+  if (usesImageBucket()) {
+    const msUntilFree = takeRateSlot(Date.now());
+    if (msUntilFree > 0) {
+      console.log(`${label} rate limited, free in ${msUntilFree} ms (call #${call})`);
+      await publishRateLimit(cardId, call, msUntilFree);
+      throw new ProviderError(429, msUntilFree);
+    }
+  }
+
   await sleep(200);
 
   const failure = chaosFailure("image", call);
@@ -99,6 +118,16 @@ export async function renderImage(input: { text: string }): Promise<{ url: strin
     phase: "printing",
     imageUrl: url,
   });
+  if (usesImageBucket() && currentSessionId()) {
+    await publishSession(currentSessionId(), {
+      id: `rate-render-${cardId ?? call}`,
+      emoji: "🖼️",
+      title: `The ink desk drew ${cardId ?? "a card"}.`,
+      detail: `${label} rendered (call #${call}).`,
+      primitive: "throttle",
+      phase: "printing",
+    });
+  }
   return { url };
 }
 
@@ -247,4 +276,85 @@ function wrap(value: string, width: number): string[] {
   }
   if (line) lines.push(line);
   return lines.length > 0 ? lines : [""];
+}
+
+function usesImageBucket(): boolean {
+  const fn = currentFnId();
+  return fn === "render-card-image" || fn === "render-card-image-before";
+}
+
+// IMAGE_RATE is "<calls>/<seconds>s" (default "5/10s") or "off".
+function rateLimit(): { calls: number; periodMs: number } | null {
+  const raw = process.env.IMAGE_RATE ?? "5/10s";
+  if (raw === "off") return null;
+  const match = /^(\d+)\/(\d+)s$/.exec(raw);
+  if (!match) throw new Error(`IMAGE_RATE must look like "5/10s" or "off", got "${raw}"`);
+  return { calls: Number(match[1]), periodMs: Number(match[2]) * 1000 };
+}
+
+// A token bucket, like most real providers: `calls` tokens to start, one back every
+// periodMs / calls. So "5/10s" allows a burst of 5, then one call every 2 s.
+//
+// This Map is process-local. On Vercel each isolate has its own bucket, so an
+// unthrottled burst can miss the 429 if the calls land on different instances.
+// Sharing it would need a store (Redis, Blob, or similar). That is a new
+// service, so it is not added. Inngest's throttle on render-card-image is
+// already shared, which is what keeps the fixed path under 5 calls per 10s.
+let bucket: { tokens: number; at: number } | null = null;
+
+/** Returns ms until a token is free, or 0 if this call is allowed (and spends a token). */
+function takeRateSlot(now: number): number {
+  const limit = rateLimit();
+  if (!limit) return 0;
+  const msPerToken = limit.periodMs / limit.calls;
+  const prev = bucket ?? { tokens: limit.calls, at: now };
+  const tokens = Math.min(limit.calls, prev.tokens + (now - prev.at) / msPerToken);
+  if (tokens < 1) {
+    bucket = { tokens, at: now };
+    return Math.ceil((1 - tokens) * msPerToken);
+  }
+  bucket = { tokens: tokens - 1, at: now };
+  return 0;
+}
+
+async function publishRateLimit(cardId: string | undefined, call: number, msUntilFree: number) {
+  await publishSession(currentSessionId(), {
+    id: `rate-429-${cardId ?? "card"}-${call}-${currentAttempt()}`,
+    emoji: "⏳",
+    title: `The ink desk returned 429 for ${cardId ?? "a card"}.`,
+    detail: `ProviderError 429, free in ${msUntilFree} ms. The bucket allows 5 calls per 10 seconds.`,
+    primitive: "throttle",
+    phase: "printing",
+  });
+}
+
+async function publishSession(
+  sessionId: string | undefined,
+  input: {
+    id: string;
+    emoji: string;
+    title: string;
+    detail: string;
+    primitive: PrimitiveName;
+    phase: StoryPhase;
+  },
+): Promise<void> {
+  if (!sessionId || !isSessionId(sessionId)) return;
+  try {
+    await inngest.realtime.publish(
+      cardChannel({ sessionId }).timeline,
+      timelineEntry({
+        id: input.id,
+        emoji: input.emoji,
+        title: input.title,
+        detail: input.detail,
+        primitive: input.primitive,
+        meters: { hoursWasted: 0, cardProgress: 0 },
+        phase: input.phase,
+        preserveCounters: true,
+      }),
+    );
+  } catch (error) {
+    console.error("[timeline] rate publish failed", error);
+  }
 }
