@@ -38,7 +38,7 @@ export const createCardRate = inngest.createFunction(
     });
 
     await step.run("deliver", () => sendCard(event.data));
-    await publishDelivered(step, event.data);
+    await publishDelivered(step, event.data, true);
 
     return { text: card.text, image: image.url };
   },
@@ -56,13 +56,17 @@ export const createCardRateBefore = inngest.createFunction(
     });
 
     await step.run("deliver", () => sendCard(event.data));
-    await publishDelivered(step, event.data);
+    await publishDelivered(step, event.data, false);
 
     return { text: card.text, image: image.url };
   },
 );
 
-async function publishDelivered(step: GetStepTools<typeof inngest>, data: RateCard): Promise<void> {
+async function publishDelivered(
+  step: GetStepTools<typeof inngest>,
+  data: RateCard,
+  throttled: boolean,
+): Promise<void> {
   if (!data.sessionId || !isSessionId(data.sessionId)) return;
   await step.realtime.publish(
     `rate-deliver-${data.cardId}`,
@@ -71,8 +75,10 @@ async function publishDelivered(step: GetStepTools<typeof inngest>, data: RateCa
       id: `rate-deliver-${data.cardId}`,
       emoji: "📬",
       title: `${data.cardId} left the shop.`,
-      detail: "deliver ran after the picture. Throttle, when it is on, kept the ink desk under five calls per ten seconds.",
-      primitive: "throttle",
+      detail: throttled
+        ? "deliver ran after the picture. Throttle kept this render under five calls per ten seconds."
+        : "deliver ran after the picture. This render had no throttle, so it started with the rush.",
+      primitive: throttled ? "throttle" : "step.invoke",
       meters: { hoursWasted: 0, cardProgress: 0 },
       phase: "printing",
       preserveCounters: true,

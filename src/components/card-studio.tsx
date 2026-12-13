@@ -171,6 +171,7 @@ function LiveSession({
   const [sendingRush, setSendingRush] = useState(false);
   const [rushError, setRushError] = useState<string | null>(null);
   const [rushSent, setRushSent] = useState(false);
+  const [rushMode, setRushMode] = useState<"throttled" | "open" | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
 
   const channel = useMemo(() => cardChannel({ sessionId }), [sessionId]);
@@ -270,6 +271,7 @@ function LiveSession({
   }
 
   async function rushTheDesk(mode: "throttled" | "open") {
+    setRushMode(mode);
     setSendingRush(true);
     setRushError(null);
     try {
@@ -604,7 +606,7 @@ function LiveSession({
               <div className="actions">
                 <button
                   type="button"
-                  className="primary"
+                  className={rushMode === "throttled" ? "primary" : "choice"}
                   disabled={sendingRush || rushSent || connectionStatus !== "open"}
                   onClick={() => void rushTheDesk("throttled")}
                 >
@@ -612,7 +614,7 @@ function LiveSession({
                 </button>
                 <button
                   type="button"
-                  className="choice"
+                  className={rushMode === "open" ? "primary" : "choice"}
                   disabled={sendingRush || rushSent || connectionStatus !== "open"}
                   onClick={() => void rushTheDesk("open")}
                 >
