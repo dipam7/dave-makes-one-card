@@ -81,7 +81,7 @@ export async function renderImage(input: { text: string }): Promise<{ url: strin
     const msUntilFree = takeRateSlot(Date.now());
     if (msUntilFree > 0) {
       console.log(`${label} rate limited, free in ${msUntilFree} ms (call #${call})`);
-      await publishRateLimit(cardId, call, msUntilFree);
+      await publishRateLimit(cardId, call, msUntilFree, currentFnId() === "render-card-image-before");
       throw new ProviderError(429, msUntilFree);
     }
   }
@@ -119,12 +119,15 @@ export async function renderImage(input: { text: string }): Promise<{ url: strin
     imageUrl: url,
   });
   if (usesImageBucket() && currentSessionId()) {
+    const unthrottled = currentFnId() === "render-card-image-before";
     await publishSession(currentSessionId(), {
       id: `rate-render-${cardId ?? call}`,
       emoji: "🖼️",
       title: `The ink desk drew ${cardId ?? "a card"}.`,
-      detail: `${label} rendered (call #${call}).`,
-      primitive: "throttle",
+      detail: unthrottled
+        ? `${label} rendered (call #${call}). No throttle, so this render started with the rush.`
+        : `${label} rendered (call #${call}). Throttle let this one start under the desk's limit.`,
+      primitive: unthrottled ? "step.invoke" : "throttle",
       phase: "printing",
     });
   }
@@ -317,13 +320,20 @@ function takeRateSlot(now: number): number {
   return 0;
 }
 
-async function publishRateLimit(cardId: string | undefined, call: number, msUntilFree: number) {
+async function publishRateLimit(
+  cardId: string | undefined,
+  call: number,
+  msUntilFree: number,
+  unthrottled: boolean,
+) {
   await publishSession(currentSessionId(), {
     id: `rate-429-${cardId ?? "card"}-${call}-${currentAttempt()}`,
     emoji: "⏳",
     title: `The ink desk returned 429 for ${cardId ?? "a card"}.`,
-    detail: `ProviderError 429, free in ${msUntilFree} ms. The bucket allows 5 calls per 10 seconds.`,
-    primitive: "throttle",
+    detail: unthrottled
+      ? `No throttle. ProviderError 429, free in ${msUntilFree} ms. This call arrived with the rest of the rush.`
+      : `ProviderError 429, free in ${msUntilFree} ms. The bucket allows 5 calls per 10 seconds.`,
+    primitive: unthrottled ? "step.invoke" : "throttle",
     phase: "printing",
   });
 }
