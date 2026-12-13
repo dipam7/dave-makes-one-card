@@ -46,6 +46,9 @@ export const renderCardImage = inngest.createFunction(
     id: "render-card-image",
     retries: 10,
     triggers: [invokedWithText],
+    // Day 7, from days/07-respect-rate-limits. Start at most 4 renders per
+    // 10 seconds, just under the provider's 5.
+    throttle: { limit: 4, period: "10s" },
   },
   async ({ event, step }) =>
     step.run("render", () => renderImage({ text: event.data.text })),
