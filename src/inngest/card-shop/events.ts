@@ -95,6 +95,24 @@ export const cardRateRequestedBefore = eventType("card/rate.requested.before", {
   schema: staticSchema<RateCard>(),
 });
 
+/**
+ * Day 8 edit, from `days/08-wait-for-quiet/src/events.ts`.
+ * `sessionId` is only for this app's timeline. The debounce key stays `cardId`.
+ */
+export type CardEdit = {
+  cardId: string;
+  prompt: string;
+  sessionId?: string;
+};
+
+export const cardEdited = eventType("card/edited", {
+  schema: staticSchema<CardEdit>(),
+});
+
+export const cardEditedBefore = eventType("card/edited.before", {
+  schema: staticSchema<CardEdit>(),
+});
+
 /** Day 3 invoke payload, from `days/03-split-the-work/src/events.ts`. */
 export const invokedWithText = invoke(
   staticSchema<{

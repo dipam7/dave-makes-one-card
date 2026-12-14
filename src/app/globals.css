@@ -494,6 +494,21 @@ button:disabled {
   font-weight: 560;
 }
 
+.prompt label {
+  display: block;
+  margin-top: 12px;
+}
+
+.prompt input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fffaf3;
+}
+
 .prompt.portrait { background: #f6efe4; }
 .prompt.rewrite { background: #f8eef3; }
 
