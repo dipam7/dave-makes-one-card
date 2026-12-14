@@ -17,6 +17,7 @@ export function CardStudio() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [lanes, setLanes] = useState(params.get("lanes") === "1");
   const [ink, setInk] = useState(params.get("ink") === "1");
+  const [typing, setTyping] = useState(params.get("typing") === "1");
 
   return (
     <main className="desk">
@@ -46,6 +47,7 @@ export function CardStudio() {
             grinch={grinch}
             lanes={lanes}
             ink={ink}
+            typing={typing}
             onReset={() => setSessionId(null)}
           />
         ) : (
@@ -55,16 +57,25 @@ export function CardStudio() {
             onStart={() => {
               setLanes(false);
               setInk(false);
+              setTyping(false);
               setSessionId(crypto.randomUUID());
             }}
             onLanes={() => {
               setLanes(true);
               setInk(false);
+              setTyping(false);
               setSessionId(crypto.randomUUID());
             }}
             onInk={() => {
               setLanes(false);
               setInk(true);
+              setTyping(false);
+              setSessionId(crypto.randomUUID());
+            }}
+            onTyping={() => {
+              setLanes(false);
+              setInk(false);
+              setTyping(true);
               setSessionId(crypto.randomUUID());
             }}
           />
@@ -80,12 +91,14 @@ function Lobby({
   onStart,
   onLanes,
   onInk,
+  onTyping,
 }: {
   sabotage: boolean;
   grinch: boolean;
   onStart: () => void;
   onLanes: () => void;
   onInk: () => void;
+  onTyping: () => void;
 }) {
   return (
     <section className="sheet">
@@ -123,6 +136,9 @@ function Lobby({
             <button type="button" className="choice" onClick={onInk}>
               Watch the ink desk
             </button>
+            <button type="button" className="choice" onClick={onTyping}>
+              Watch Dave type
+            </button>
           </div>
         </div>
       </div>
@@ -136,6 +152,7 @@ function LiveSession({
   grinch,
   lanes,
   ink,
+  typing,
   onReset,
 }: {
   sessionId: string;
@@ -143,6 +160,7 @@ function LiveSession({
   grinch: boolean;
   lanes: boolean;
   ink: boolean;
+  typing: boolean;
   onReset: () => void;
 }) {
   const posted = useRef(false);
@@ -172,6 +190,11 @@ function LiveSession({
   const [rushError, setRushError] = useState<string | null>(null);
   const [rushSent, setRushSent] = useState(false);
   const [rushMode, setRushMode] = useState<"throttled" | "open" | null>(null);
+  const [typeScenario, setTypeScenario] = useState<string | null>(null);
+  const [sendingType, setSendingType] = useState(false);
+  const [typeError, setTypeError] = useState<string | null>(null);
+  const [cardMessage, setCardMessage] = useState("");
+  const [cardMessageOpen, setCardMessageOpen] = useState("");
   const listRef = useRef<HTMLOListElement>(null);
 
   const channel = useMemo(() => cardChannel({ sessionId }), [sessionId]);
@@ -207,9 +230,10 @@ function LiveSession({
   const rateRendered = entries.filter((entry) => entry.id.startsWith("rate-render-")).length;
   const rateLimited = entries.filter((entry) => entry.id.startsWith("rate-429-")).length;
   const rateDelivered = entries.filter((entry) => entry.id.startsWith("rate-deliver-")).length;
+  const previewRows = entries.filter((entry) => entry.id.startsWith("preview-"));
 
   useEffect(() => {
-    if (lanes || ink) return;
+    if (lanes || ink || typing) return;
     if (connectionStatus !== "open" || posted.current) return;
     posted.current = true;
 
@@ -230,7 +254,7 @@ function LiveSession({
         posted.current = false;
         setStartError("Dave could not reach the workshop.");
       });
-  }, [connectionStatus, grinch, ink, lanes, sabotage, sessionId]);
+  }, [connectionStatus, grinch, ink, lanes, sabotage, sessionId, typing]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -267,6 +291,27 @@ function LiveSession({
       );
     } finally {
       setSendingDraft(false);
+    }
+  }
+
+  async function runTyping(scenario: "typing-burst" | "typing-burst-before" | "two-cards") {
+    setTypeScenario(scenario);
+    setSendingType(true);
+    setTypeError(null);
+    try {
+      await postCard("/api/card/type", { sessionId, scenario }, "Dave's fingers locked.");
+    } catch (cause) {
+      setTypeError(cause instanceof Error ? cause.message : "Dave's fingers locked.");
+    } finally {
+      setSendingType(false);
+    }
+  }
+
+  async function sendKeystroke(cardId: string, prompt: string, quiet: "1" | "0") {
+    try {
+      await postCard("/api/card/type", { sessionId, cardId, prompt, quiet }, "The key did not land.");
+    } catch (cause) {
+      setTypeError(cause instanceof Error ? cause.message : "The key did not land.");
     }
   }
 
@@ -625,6 +670,71 @@ function LiveSession({
                 Drew {rateRendered}. 429s {rateLimited}. Delivered {rateDelivered}.
               </p>
               {rushError ? <p className="error">{rushError}</p> : null}
+            </div>
+          ) : null}
+
+          {typing ? (
+            <div className="prompt approval">
+              <h2>Dave will not stop typing.</h2>
+              <p>
+                Eight edits, 300 milliseconds apart, grow into &quot;Merry Christmas
+                from all of us&quot;. Debounce waits 3 quiet seconds per card, then
+                bills the model once for the last sentence. Without it, every
+                keystroke is a bill.
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  className={typeScenario === "typing-burst" ? "primary" : "choice"}
+                  disabled={sendingType || connectionStatus !== "open"}
+                  onClick={() => void runTyping("typing-burst")}
+                >
+                  He keeps typing
+                </button>
+                <button
+                  type="button"
+                  className={typeScenario === "typing-burst-before" ? "primary" : "choice"}
+                  disabled={sendingType || connectionStatus !== "open"}
+                  onClick={() => void runTyping("typing-burst-before")}
+                >
+                  Every keystroke bills
+                </button>
+                <button
+                  type="button"
+                  className={typeScenario === "two-cards" ? "primary" : "choice"}
+                  disabled={sendingType || connectionStatus !== "open"}
+                  onClick={() => void runTyping("two-cards")}
+                >
+                  Two cards at once
+                </button>
+              </div>
+              <label className="note">
+                Card message
+                <input
+                  value={cardMessage}
+                  onChange={(change) => {
+                    const prompt = change.target.value;
+                    setCardMessage(prompt);
+                    void sendKeystroke("c1", prompt, "1");
+                  }}
+                />
+              </label>
+              <label className="note">
+                Card message (no debounce)
+                <input
+                  value={cardMessageOpen}
+                  onChange={(change) => {
+                    const prompt = change.target.value;
+                    setCardMessageOpen(prompt);
+                    void sendKeystroke("c1", prompt, "0");
+                  }}
+                />
+              </label>
+              <p className="note" data-preview-bills={previewRows.length}>
+                Bills {previewRows.length}.
+                {previewRows.length > 0 ? ` Last: ${previewRows[previewRows.length - 1]?.detail}` : ""}
+              </p>
+              {typeError ? <p className="error">{typeError}</p> : null}
             </div>
           ) : null}
 
