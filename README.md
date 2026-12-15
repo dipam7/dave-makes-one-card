@@ -26,7 +26,7 @@ In a second terminal, point the Inngest Dev Server at the app:
 npx inngest-cli@latest dev -u http://localhost:3000/api/inngest
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the card**. That creates a session and sends `card/dave.started`. The live timeline follows the side quests. When the jury is out, send them back, or wait two real minutes for a mistrial. After the lawsuit he sits for a portrait (**Dave walks out** cancels it), rewrites the greeting (only the last click sticks), spams a throttled print shop, and queues errands at one store. Then he announces the card, files drafts Grandma can cut in front of, spills ideas into batches, and survives a local fake critic. When the picture is done, **Approve the card** dates it. **Cancel the card** before the delivery minute and nothing is mailed. Ignore it for about 35 seconds and it is delivered. Ignore the approval button for about 45 seconds and the draft expires with nothing sent. **Clean the drawer** runs the nightly cleanup on demand. **Watch the shop lanes** is the Day 6 burst: the neighbor's 20 cards, then Grandma's one. **Watch the ink desk** is the Day 7 burst of 15 cards, throttled or not. **Watch Dave type** is the Day 8 burst: eight edits, with debounce, without it, or across two cards. The Dev Server UI is at [http://localhost:8288](http://localhost:8288). `?sabotage=1` fails the run on purpose so `onFailure` can call Dave's lawyer. `?grinch=1` is rejected before a draft exists.
+Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the card**. That creates a session and sends `card/dave.started`. The live timeline follows the side quests. When the jury is out, send them back, or wait two real minutes for a mistrial. After the lawsuit he sits for a portrait (**Dave walks out** cancels it), rewrites the greeting (only the last click sticks), spams a throttled print shop, and queues errands at one store. Then he announces the card, files drafts Grandma can cut in front of, spills ideas into batches, and survives a local fake critic. When the picture is done, **Approve the card** dates it. **Cancel the card** before the delivery minute and nothing is mailed. Ignore it for about 35 seconds and it is delivered. Ignore the approval button for about 45 seconds and the draft expires with nothing sent. **Clean the drawer** runs the nightly cleanup on demand. **Watch the shop lanes** is the Day 6 burst: the neighbor's 20 cards, then Grandma's one. **Watch the ink desk** is the Day 7 burst of 15 cards, throttled or not. **Watch Dave type** is the Day 8 burst: eight edits, with debounce, without it, or across two cards. **Send to everyone** is the Day 9 list of 50 friends. The Dev Server UI is at [http://localhost:8288](http://localhost:8288). `?sabotage=1` fails the run on purpose so `onFailure` can call Dave's lawyer. `?grinch=1` is rejected before a draft exists.
 
 ## 12-primitive mapping
 
@@ -47,7 +47,7 @@ Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the 
 
 All twelve are in the card. The critic is a local function, not a hosted model.
 
-## 12 Days of Workflows, days 1–8
+## 12 Days of Workflows, days 1–9
 
 The published lessons are taken from [inngest/12-days-of-workflows](https://github.com/inngest/12-days-of-workflows) and run at the end of Dave's card, after the twelve side quests. Their step names, the `card/requested` event, and `render-card-image` (`retries: 10`, invoked as `render-image`) are the course's. Dave's copy and the realtime timeline sit on top. Providers are the course's fakes: no API key. `?grinch=1` is rejected in `moderate`, before any draft.
 
@@ -61,6 +61,7 @@ The published lessons are taken from [inngest/12-days-of-workflows](https://gith
 | 6 | Concurrency keys | `days/06-one-user-per-lane/src/functions.ts` | `src/inngest/card-shop/lanes.ts` (`createCardLane`, `createCardBefore`) |
 | 7 | Throttling | `days/07-respect-rate-limits/src/functions.ts` | `src/inngest/card-shop/functions.ts` (`renderCardImage` throttle) and `src/inngest/card-shop/rate.ts` (`renderCardImageBefore`, `createCardRate`, `createCardRateBefore`) |
 | 8 | Debounce | `days/08-wait-for-quiet/src/functions.ts` | `src/inngest/card-shop/preview.ts` (`regeneratePreview`, `regeneratePreviewBefore`) |
+| 9 | Fan-out | `days/09-send-to-everyone/src/functions.ts` | `src/inngest/card-shop/fanout.ts` (`sendToEveryone`, `deliverCard`, `sendToEveryoneBefore`) |
 
 Day 4 waits on `card/approved` with `match: "data.cardId"`. **Approve the card** sends that event (`POST /api/card/approve`). Ignore the button and, after about 45 seconds, `expire-draft` runs and nothing is sent. The course default is `process.env.DRAFT_TTL ?? "48h"`. This app uses 45 seconds when `DRAFT_TTL` is unset. Set `DRAFT_TTL=48h` for their two-day window. It is not required.
 
@@ -72,7 +73,9 @@ Day 7 puts `throttle: { limit: 4, period: "10s" }` on the existing `render-card-
 
 Day 8 is `regenerate-preview` on `card/edited`, with `debounce: { key: "event.data.cardId", period: "3s" }`, and `regenerate-preview-before` on `card/edited.before` with no debounce. The step is `write-preview`, which calls the existing `writeCard`. **Watch Dave type** runs the three bursts: eight edits with debounce (one bill, the full sentence), the same eight with no debounce (eight bills), and two cards interleaved (one bill each, each card's last sentence). The greeting function's own debounce is unchanged.
 
-Days 9–12 are in the course repo and still locked on the event page. The side quests already in this app cover those primitives with Dave's own step names. They are not rewritten to match unpublished cards.
+Day 9 sends one card to `friend1` through `friend50`. **Send to everyone** (`?bulk=1`) opens it. **Fan it out** is `send-to-everyone`: one `card/delivery.requested` event per friend, and `deliver-card` retries only the friend whose envelope failed. **One big loop** is `send-to-everyone-before`: the whole list is one step, so the retry mails the early friends again. Delivery #25 fails once. Each click starts a new card id, so the two ledgers do not mix. The group-chat announcement fan-out is unchanged.
+
+Days 10–12 are in the course repo and still locked on the event page. The side quests already in this app cover those primitives with Dave's own step names. They are not rewritten to match unpublished cards.
 
 The image is a keyless SVG data URL from `src/inngest/card-shop/fakes.ts`. The first two calls throw `RetryAfterError("LLM rate limited", …)` and the third draws the card. `write-text` runs once. No new environment variable is required.
 

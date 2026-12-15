@@ -18,6 +18,17 @@ export function CardStudio() {
   const [lanes, setLanes] = useState(params.get("lanes") === "1");
   const [ink, setInk] = useState(params.get("ink") === "1");
   const [typing, setTyping] = useState(params.get("typing") === "1");
+  const [bulk, setBulk] = useState(params.get("bulk") === "1");
+  const [bulkRun, setBulkRun] = useState<"bulk-50" | "bulk-50-before" | null>(null);
+
+  useEffect(() => {
+    if (params.get("bulk") !== "1" || sessionId) return;
+    setBulk(true);
+    setLanes(false);
+    setInk(false);
+    setTyping(false);
+    setSessionId(crypto.randomUUID());
+  }, [params, sessionId]);
 
   return (
     <main className="desk">
@@ -48,6 +59,12 @@ export function CardStudio() {
             lanes={lanes}
             ink={ink}
             typing={typing}
+            bulk={bulk}
+            bulkRun={bulkRun}
+            onBulkRun={(scenario) => {
+              setBulkRun(scenario);
+              setSessionId(crypto.randomUUID());
+            }}
             onReset={() => setSessionId(null)}
           />
         ) : (
@@ -58,24 +75,40 @@ export function CardStudio() {
               setLanes(false);
               setInk(false);
               setTyping(false);
+              setBulk(false);
+              setBulkRun(null);
               setSessionId(crypto.randomUUID());
             }}
             onLanes={() => {
               setLanes(true);
               setInk(false);
               setTyping(false);
+              setBulk(false);
+              setBulkRun(null);
               setSessionId(crypto.randomUUID());
             }}
             onInk={() => {
               setLanes(false);
               setInk(true);
               setTyping(false);
+              setBulk(false);
+              setBulkRun(null);
               setSessionId(crypto.randomUUID());
             }}
             onTyping={() => {
               setLanes(false);
               setInk(false);
               setTyping(true);
+              setBulk(false);
+              setBulkRun(null);
+              setSessionId(crypto.randomUUID());
+            }}
+            onBulk={() => {
+              setLanes(false);
+              setInk(false);
+              setTyping(false);
+              setBulk(true);
+              setBulkRun(null);
               setSessionId(crypto.randomUUID());
             }}
           />
@@ -92,6 +125,7 @@ function Lobby({
   onLanes,
   onInk,
   onTyping,
+  onBulk,
 }: {
   sabotage: boolean;
   grinch: boolean;
@@ -99,6 +133,7 @@ function Lobby({
   onLanes: () => void;
   onInk: () => void;
   onTyping: () => void;
+  onBulk: () => void;
 }) {
   return (
     <section className="sheet">
@@ -139,6 +174,9 @@ function Lobby({
             <button type="button" className="choice" onClick={onTyping}>
               Watch Dave type
             </button>
+            <button type="button" className="choice" onClick={onBulk}>
+              Send to everyone
+            </button>
           </div>
         </div>
       </div>
@@ -153,6 +191,9 @@ function LiveSession({
   lanes,
   ink,
   typing,
+  bulk,
+  bulkRun,
+  onBulkRun,
   onReset,
 }: {
   sessionId: string;
@@ -161,6 +202,9 @@ function LiveSession({
   lanes: boolean;
   ink: boolean;
   typing: boolean;
+  bulk: boolean;
+  bulkRun: "bulk-50" | "bulk-50-before" | null;
+  onBulkRun: (scenario: "bulk-50" | "bulk-50-before") => void;
   onReset: () => void;
 }) {
   const posted = useRef(false);
@@ -233,7 +277,7 @@ function LiveSession({
   const previewRows = entries.filter((entry) => entry.id.startsWith("preview-"));
 
   useEffect(() => {
-    if (lanes || ink || typing) return;
+    if (lanes || ink || typing || bulk) return;
     if (connectionStatus !== "open" || posted.current) return;
     posted.current = true;
 
@@ -254,7 +298,21 @@ function LiveSession({
         posted.current = false;
         setStartError("Dave could not reach the workshop.");
       });
-  }, [connectionStatus, grinch, ink, lanes, sabotage, sessionId, typing]);
+  }, [bulk, connectionStatus, grinch, ink, lanes, sabotage, sessionId, typing]);
+
+  useEffect(() => {
+    if (!bulk || !bulkRun) return;
+    if (connectionStatus !== "open" || posted.current) return;
+    posted.current = true;
+    void postCard(
+      "/api/card/bulk",
+      { sessionId, scenario: bulkRun },
+      "The list would not leave his hand.",
+    ).catch((cause: unknown) => {
+      posted.current = false;
+      setStartError(cause instanceof Error ? cause.message : "The list would not leave his hand.");
+    });
+  }, [bulk, bulkRun, connectionStatus, sessionId]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -738,6 +796,36 @@ function LiveSession({
             </div>
           ) : null}
 
+          {bulk ? (
+            <div className="prompt approval">
+              <h2>One card, fifty friends.</h2>
+              <p>
+                Friend 25&apos;s envelope fails once. Fan-out retries only that
+                friend. One big loop retries the whole list, so the first
+                friends get the card again.
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  className={bulkRun === "bulk-50" ? "primary" : "choice"}
+                  disabled={connectionStatus !== "open"}
+                  onClick={() => onBulkRun("bulk-50")}
+                >
+                  Fan it out
+                </button>
+                <button
+                  type="button"
+                  className={bulkRun === "bulk-50-before" ? "primary" : "choice"}
+                  disabled={connectionStatus !== "open"}
+                  onClick={() => onBulkRun("bulk-50-before")}
+                >
+                  One big loop
+                </button>
+              </div>
+              <FriendLedger entries={entries} />
+            </div>
+          ) : null}
+
           {canClean ? (
             <div className="actions">
               <button
@@ -752,20 +840,18 @@ function LiveSession({
             </div>
           ) : null}
 
-          {entries.length === 0 ? (
+          {bulk ? null : entries.length === 0 ? (
             <p className="empty">
               {connectionStatus === "open"
                 ? "Dave is clearing his throat."
                 : "Opening the live timeline. If this sits here, the Inngest dev server is not running."}
             </p>
           ) : (
-            <>
-              <ol className="timeline" ref={listRef}>
-                {entries.map((entry) => (
-                  <TimelineRow key={entry.id} entry={entry} />
-                ))}
-              </ol>
-            </>
+            <ol className="timeline" ref={listRef}>
+              {entries.map((entry) => (
+                <TimelineRow key={entry.id} entry={entry} />
+              ))}
+            </ol>
           )}
 
           {startError ? <p className="error">{startError}</p> : null}
@@ -918,6 +1004,37 @@ function badgeClass(primitive: TimelineEntry["primitive"]): string {
     default:
       return "";
   }
+}
+
+function FriendLedger({ entries }: { entries: TimelineEntry[] }) {
+  const counts = new Map<string, number>();
+  for (const entry of entries) {
+    const match = entry.detail.match(/delivered to (\S+)/);
+    if (!match) continue;
+    const to = match[1].replace(/[.,]$/, "");
+    if (!to.startsWith("friend")) continue;
+    counts.set(to, (counts.get(to) ?? 0) + 1);
+  }
+  const friends = Array.from({ length: 50 }, (_, index) => `friend${index + 1}@example.com`);
+  const delivered = friends.filter((friend) => (counts.get(friend) ?? 0) > 0).length;
+  const twice = friends.filter((friend) => (counts.get(friend) ?? 0) > 1).length;
+  return (
+    <div>
+      <p className="note" data-bulk-delivered={delivered} data-bulk-twice={twice}>
+        {delivered} of 50 friends got the card. {twice} got it twice.
+      </p>
+      <ol className="ledger">
+        {friends.map((friend) => {
+          const times = counts.get(friend) ?? 0;
+          return (
+            <li key={friend} className={times > 1 ? "double" : undefined}>
+              {friend.replace("@example.com", "")} × {times}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
 }
 
 function waxLabel(
