@@ -10,6 +10,7 @@ import {
   renderCardImage,
   scheduleDelivery,
 } from "@/inngest/card-shop/functions";
+import { deliverCard, sendToEveryone, sendToEveryoneBefore } from "@/inngest/card-shop/fanout";
 import { createCardBefore, createCardLane } from "@/inngest/card-shop/lanes";
 import { regeneratePreview, regeneratePreviewBefore } from "@/inngest/card-shop/preview";
 import { createCardRate, createCardRateBefore, renderCardImageBefore } from "@/inngest/card-shop/rate";
@@ -36,6 +37,9 @@ export const functions = [
   renderCardImageBefore,
   regeneratePreview,
   regeneratePreviewBefore,
+  sendToEveryone,
+  deliverCard,
+  sendToEveryoneBefore,
   daveVPenCo,
   oilPortrait,
   printShop,

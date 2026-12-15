@@ -65,6 +65,22 @@ export const chaosMiddleware = class ChaosMiddleware extends Middleware.BaseMidd
     return runStore.run(storeFrom(args), () => args.next());
   }
 
+  transformSendEvent(arg: Middleware.TransformSendEventArgs) {
+    const store = runStore.getStore();
+    if (!store?.cardId && !store?.chaos && !store?.sessionId) return arg;
+    return {
+      ...arg,
+      events: arg.events.map((event) => ({
+        ...event,
+        data: withRunStore(
+          event.data && typeof event.data === "object"
+            ? (event.data as Record<string, unknown>)
+            : {},
+        ),
+      })),
+    };
+  }
+
   transformStepInput(arg: Middleware.TransformStepInputArgs) {
     const input = arg.input as unknown as [
       { payload?: { data?: Record<string, unknown> } },

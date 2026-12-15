@@ -113,6 +113,29 @@ export const cardEditedBefore = eventType("card/edited.before", {
   schema: staticSchema<CardEdit>(),
 });
 
+/**
+ * Day 9, from `days/09-send-to-everyone/src/events.ts`.
+ * `chaos` is the course's mail failure script. It is not part of their type,
+ * and the static schema lets it through so delivery #25 can fail once.
+ */
+export type BulkSend = {
+  cardId: string;
+  recipients: string[];
+  chaos?: Chaos;
+};
+
+export const cardBulkSend = eventType("card/bulk-send", {
+  schema: staticSchema<BulkSend>(),
+});
+
+export const cardBulkSendBefore = eventType("card/bulk-send.before", {
+  schema: staticSchema<BulkSend>(),
+});
+
+export const deliveryRequested = eventType("card/delivery.requested", {
+  schema: staticSchema<{ cardId: string; to: string }>(),
+});
+
 /** Day 3 invoke payload, from `days/03-split-the-work/src/events.ts`. */
 export const invokedWithText = invoke(
   staticSchema<{
