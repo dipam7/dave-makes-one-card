@@ -136,6 +136,28 @@ export const deliveryRequested = eventType("card/delivery.requested", {
   schema: staticSchema<{ cardId: string; to: string }>(),
 });
 
+/**
+ * Day 10, from `days/10-paid-users-first/src/events.ts`.
+ * Their events are `card/requested` and `card/requested.before`, already used
+ * by Days 1–5 and Day 6, so these are `card/priority.requested` and
+ * `card/priority.requested.before`. `sessionId` is only for the timeline.
+ */
+export type PriorityCard = {
+  cardId: string;
+  prompt: string;
+  to: string;
+  plan: "free" | "pro";
+  sessionId?: string;
+};
+
+export const cardPriorityRequested = eventType("card/priority.requested", {
+  schema: staticSchema<PriorityCard>(),
+});
+
+export const cardPriorityRequestedBefore = eventType("card/priority.requested.before", {
+  schema: staticSchema<PriorityCard>(),
+});
+
 /** Day 3 invoke payload, from `days/03-split-the-work/src/events.ts`. */
 export const invokedWithText = invoke(
   staticSchema<{
