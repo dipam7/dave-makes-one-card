@@ -158,6 +158,25 @@ export const cardPriorityRequestedBefore = eventType("card/priority.requested.be
   schema: staticSchema<PriorityCard>(),
 });
 
+/**
+ * Day 11, from `days/11-batch-the-boring-stuff/src/events.ts`.
+ * `record-opens` and `card/opened` were free, so the names stay theirs.
+ * `sessionId` is only for the timeline.
+ */
+export type CardOpen = {
+  cardId: string;
+  openedAt: string;
+  sessionId?: string;
+};
+
+export const cardOpened = eventType("card/opened", {
+  schema: staticSchema<CardOpen>(),
+});
+
+export const cardOpenedBefore = eventType("card/opened.before", {
+  schema: staticSchema<CardOpen>(),
+});
+
 /** Day 3 invoke payload, from `days/03-split-the-work/src/events.ts`. */
 export const invokedWithText = invoke(
   staticSchema<{

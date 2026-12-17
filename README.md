@@ -26,7 +26,7 @@ In a second terminal, point the Inngest Dev Server at the app:
 npx inngest-cli@latest dev -u http://localhost:3000/api/inngest
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the card**. That creates a session and sends `card/dave.started`. The live timeline follows the side quests. When the jury is out, send them back, or wait two real minutes for a mistrial. After the lawsuit he sits for a portrait (**Dave walks out** cancels it), rewrites the greeting (only the last click sticks), spams a throttled print shop, and queues errands at one store. Then he announces the card, files drafts Grandma can cut in front of, spills ideas into batches, and survives a local fake critic. When the picture is done, **Approve the card** dates it. **Cancel the card** before the delivery minute and nothing is mailed. Ignore it for about 35 seconds and it is delivered. Ignore the approval button for about 45 seconds and the draft expires with nothing sent. **Clean the drawer** runs the nightly cleanup on demand. **Watch the shop lanes** is the Day 6 burst: the neighbor's 20 cards, then Grandma's one. **Watch the ink desk** is the Day 7 burst of 15 cards, throttled or not. **Watch Dave type** is the Day 8 burst: eight edits, with debounce, without it, or across two cards. **Send to everyone** is the Day 9 list of 50 friends. **Let the paying customers cut** is the Day 10 queue: twenty free cards, then p1 and p2. The Dev Server UI is at [http://localhost:8288](http://localhost:8288). `?sabotage=1` fails the run on purpose so `onFailure` can call Dave's lawyer. `?grinch=1` is rejected before a draft exists.
+Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the card**. That creates a session and sends `card/dave.started`. The live timeline follows the side quests. When the jury is out, send them back, or wait two real minutes for a mistrial. After the lawsuit he sits for a portrait (**Dave walks out** cancels it), rewrites the greeting (only the last click sticks), spams a throttled print shop, and queues errands at one store. Then he announces the card, files drafts Grandma can cut in front of, spills ideas into batches, and survives a local fake critic. When the picture is done, **Approve the card** dates it. **Cancel the card** before the delivery minute and nothing is mailed. Ignore it for about 35 seconds and it is delivered. Ignore the approval button for about 45 seconds and the draft expires with nothing sent. **Clean the drawer** runs the nightly cleanup on demand. **Watch the shop lanes** is the Day 6 burst: the neighbor's 20 cards, then Grandma's one. **Watch the ink desk** is the Day 7 burst of 15 cards, throttled or not. **Watch Dave type** is the Day 8 burst: eight edits, with debounce, without it, or across two cards. **Send to everyone** is the Day 9 list of 50 friends. **Let the paying customers cut** is the Day 10 queue: twenty free cards, then p1 and p2. **Count the card opens** is the Day 11 warehouse: 120 opens, batched or one bill each. The Dev Server UI is at [http://localhost:8288](http://localhost:8288). `?sabotage=1` fails the run on purpose so `onFailure` can call Dave's lawyer. `?grinch=1` is rejected before a draft exists.
 
 ## 12-primitive mapping
 
@@ -47,7 +47,7 @@ Open [http://localhost:3000](http://localhost:3000) and press **Dave starts the 
 
 All twelve are in the card. The critic is a local function, not a hosted model.
 
-## 12 Days of Workflows, days 1–10
+## 12 Days of Workflows, days 1–11
 
 The published lessons are taken from [inngest/12-days-of-workflows](https://github.com/inngest/12-days-of-workflows) and run at the end of Dave's card, after the twelve side quests. Their step names, the `card/requested` event, and `render-card-image` (`retries: 10`, invoked as `render-image`) are the course's. Dave's copy and the realtime timeline sit on top. Providers are the course's fakes: no API key. `?grinch=1` is rejected in `moderate`, before any draft.
 
@@ -63,6 +63,7 @@ The published lessons are taken from [inngest/12-days-of-workflows](https://gith
 | 8 | Debounce | `days/08-wait-for-quiet/src/functions.ts` | `src/inngest/card-shop/preview.ts` (`regeneratePreview`, `regeneratePreviewBefore`) |
 | 9 | Fan-out | `days/09-send-to-everyone/src/functions.ts` | `src/inngest/card-shop/fanout.ts` (`sendToEveryone`, `deliverCard`, `sendToEveryoneBefore`) |
 | 10 | Priority | `days/10-paid-users-first/src/functions.ts` | `src/inngest/card-shop/priority.ts` (`createCardPriority`, `createCardPriorityBefore`) |
+| 11 | Batching | `days/11-batch-the-boring-stuff/src/functions.ts` | `src/inngest/card-shop/opens.ts` (`recordOpens`, `recordOpensBefore`) |
 
 Day 4 waits on `card/approved` with `match: "data.cardId"`. **Approve the card** sends that event (`POST /api/card/approve`). Ignore the button and, after about 45 seconds, `expire-draft` runs and nothing is sent. The course default is `process.env.DRAFT_TTL ?? "48h"`. This app uses 45 seconds when `DRAFT_TTL` is unset. Set `DRAFT_TTL=48h` for their two-day window. It is not required.
 
@@ -78,7 +79,9 @@ Day 9 sends one card to `friend1` through `friend50`. **Send to everyone** (`?bu
 
 Day 10 queues two cards at a time. **Let the paying customers cut** (`?priority=1`) sends 20 free cards (`f1`–`f20`), waits 2 seconds, then sends `p1` and `p2`. **Paying customers cut** uses `priority: { run: "event.data.plan == 'pro' ? 120 : 0" }`, so both land at position 6 or earlier. **They wait their turn** has the same concurrency and no priority, so they finish in the last four. Their function ids and `card/requested` names are already used, so these are `create-card-priority` and `create-card-priority-before`. The image bucket stays off for this queue. The Grandma draft-queue priority is unchanged.
 
-Days 11–12 are in the course repo and still locked on the event page. The side quests already in this app cover those primitives with Dave's own step names. They are not rewritten to match unpublished cards.
+Day 11 batches `card/opened` with `batchEvents: { maxSize: 50, timeout: "5s" }`. **Count the card opens** (`?opens=1`) sends 120 opens across `c1`–`c30`, twelve sends of ten about 180ms apart. **Stack them, then bill** is `record-opens`: one `insert-opens` step per batch, so the warehouse bills about three writes (50, 50, then the last 20 after the timeout). **Bill every open** is `record-opens-before`: 120 writes of 1 row. The ids and event names were free, so they stay the course's. Dave's idea tray (`idea-batch`) is unchanged.
+
+Day 12 is in the course repo and still locked on the event page. The side quest already in this app covers that primitive with Dave's own step names. It is not rewritten to match an unpublished card.
 
 The image is a keyless SVG data URL from `src/inngest/card-shop/fakes.ts`. The first two calls throw `RetryAfterError("LLM rate limited", …)` and the third draws the card. `write-text` runs once. No new environment variable is required.
 
