@@ -7,15 +7,16 @@ import { isSessionId } from "@/lib/session";
 
 /**
  * Day 11, from `days/11-batch-the-boring-stuff`.
- * Ids, events, `batchEvents`, and step names are theirs. The publish after
- * the insert is the timeline, so a session can see each billed write.
+ * Ids, events, timeout, and step names are theirs. The publish after the
+ * insert is the timeline, so a session can see each billed write.
  */
 export const recordOpens = inngest.createFunction(
   {
     id: "record-opens",
     triggers: [cardOpened],
-    // Collect up to 50 opens, or whatever arrives in 5 s
-    batchEvents: { maxSize: 50, timeout: "5s" },
+    // The reference uses maxSize 50. This plan caps batch size at 5;
+    // a larger value rejects the whole app sync.
+    batchEvents: { maxSize: 5, timeout: "5s" },
   },
   async ({ events, step }) => {
     const opens = events.map((event) => event.data);
