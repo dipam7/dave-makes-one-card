@@ -21,13 +21,17 @@ export function CardStudio() {
   const bulkLink = params.get("bulk") === "1";
   const [bulk, setBulk] = useState(bulkLink);
   const [bulkRun, setBulkRun] = useState<"bulk-50" | "bulk-50-before" | null>(null);
-  const [priority, setPriority] = useState(!bulkLink && params.get("priority") === "1");
+  const priorityLink = !bulkLink && params.get("priority") === "1";
+  const [priority, setPriority] = useState(priorityLink);
   const [priorityRun, setPriorityRun] = useState<
     "pro-arrives-late" | "pro-arrives-late-before" | null
   >(null);
+  const [opens, setOpens] = useState(!bulkLink && !priorityLink && params.get("opens") === "1");
+  const [opensRun, setOpensRun] = useState<"opens-120" | "opens-120-before" | null>(null);
 
   useEffect(() => {
-    const open = params.get("bulk") === "1" || params.get("priority") === "1";
+    const open =
+      params.get("bulk") === "1" || params.get("priority") === "1" || params.get("opens") === "1";
     if (!open) return;
     const timer = window.setTimeout(() => {
       setSessionId((current) => current ?? crypto.randomUUID());
@@ -76,6 +80,12 @@ export function CardStudio() {
               setPriorityRun(scenario);
               setSessionId(crypto.randomUUID());
             }}
+            opens={opens}
+            opensRun={opensRun}
+            onOpensRun={(scenario) => {
+              setOpensRun(scenario);
+              setSessionId(crypto.randomUUID());
+            }}
             onReset={() => setSessionId(null)}
           />
         ) : (
@@ -90,6 +100,8 @@ export function CardStudio() {
               setBulkRun(null);
               setPriority(false);
               setPriorityRun(null);
+              setOpens(false);
+              setOpensRun(null);
               setSessionId(crypto.randomUUID());
             }}
             onLanes={() => {
@@ -100,6 +112,8 @@ export function CardStudio() {
               setBulkRun(null);
               setPriority(false);
               setPriorityRun(null);
+              setOpens(false);
+              setOpensRun(null);
               setSessionId(crypto.randomUUID());
             }}
             onInk={() => {
@@ -110,6 +124,8 @@ export function CardStudio() {
               setBulkRun(null);
               setPriority(false);
               setPriorityRun(null);
+              setOpens(false);
+              setOpensRun(null);
               setSessionId(crypto.randomUUID());
             }}
             onTyping={() => {
@@ -120,6 +136,8 @@ export function CardStudio() {
               setBulkRun(null);
               setPriority(false);
               setPriorityRun(null);
+              setOpens(false);
+              setOpensRun(null);
               setSessionId(crypto.randomUUID());
             }}
             onBulk={() => {
@@ -130,6 +148,8 @@ export function CardStudio() {
               setBulkRun(null);
               setPriority(false);
               setPriorityRun(null);
+              setOpens(false);
+              setOpensRun(null);
               setSessionId(crypto.randomUUID());
             }}
             onPriority={() => {
@@ -140,6 +160,20 @@ export function CardStudio() {
               setBulkRun(null);
               setPriority(true);
               setPriorityRun(null);
+              setOpens(false);
+              setOpensRun(null);
+              setSessionId(crypto.randomUUID());
+            }}
+            onOpens={() => {
+              setLanes(false);
+              setInk(false);
+              setTyping(false);
+              setBulk(false);
+              setBulkRun(null);
+              setPriority(false);
+              setPriorityRun(null);
+              setOpens(true);
+              setOpensRun(null);
               setSessionId(crypto.randomUUID());
             }}
           />
@@ -158,6 +192,7 @@ function Lobby({
   onTyping,
   onBulk,
   onPriority,
+  onOpens,
 }: {
   sabotage: boolean;
   grinch: boolean;
@@ -167,6 +202,7 @@ function Lobby({
   onTyping: () => void;
   onBulk: () => void;
   onPriority: () => void;
+  onOpens: () => void;
 }) {
   return (
     <section className="sheet">
@@ -213,6 +249,9 @@ function Lobby({
             <button type="button" className="choice" onClick={onPriority}>
               Let the paying customers cut
             </button>
+            <button type="button" className="choice" onClick={onOpens}>
+              Count the card opens
+            </button>
           </div>
         </div>
       </div>
@@ -233,6 +272,9 @@ function LiveSession({
   priority,
   priorityRun,
   onPriorityRun,
+  opens,
+  opensRun,
+  onOpensRun,
   onReset,
 }: {
   sessionId: string;
@@ -247,6 +289,9 @@ function LiveSession({
   priority: boolean;
   priorityRun: "pro-arrives-late" | "pro-arrives-late-before" | null;
   onPriorityRun: (scenario: "pro-arrives-late" | "pro-arrives-late-before") => void;
+  opens: boolean;
+  opensRun: "opens-120" | "opens-120-before" | null;
+  onOpensRun: (scenario: "opens-120" | "opens-120-before") => void;
   onReset: () => void;
 }) {
   const posted = useRef(false);
@@ -319,7 +364,7 @@ function LiveSession({
   const previewRows = entries.filter((entry) => entry.id.startsWith("preview-"));
 
   useEffect(() => {
-    if (lanes || ink || typing || bulk || priority) return;
+    if (lanes || ink || typing || bulk || priority || opens) return;
     if (connectionStatus !== "open" || posted.current) return;
     posted.current = true;
 
@@ -340,7 +385,7 @@ function LiveSession({
         posted.current = false;
         setStartError("Dave could not reach the workshop.");
       });
-  }, [bulk, connectionStatus, grinch, ink, lanes, priority, sabotage, sessionId, typing]);
+  }, [bulk, connectionStatus, grinch, ink, lanes, opens, priority, sabotage, sessionId, typing]);
 
   useEffect(() => {
     if (!bulk || !bulkRun) return;
@@ -369,6 +414,20 @@ function LiveSession({
       setStartError(cause instanceof Error ? cause.message : "The line would not form.");
     });
   }, [connectionStatus, priority, priorityRun, sessionId]);
+
+  useEffect(() => {
+    if (!opens || !opensRun) return;
+    if (connectionStatus !== "open" || posted.current) return;
+    posted.current = true;
+    void postCard(
+      "/api/card/opens",
+      { sessionId, scenario: opensRun },
+      "The opens never reached the warehouse.",
+    ).catch((cause: unknown) => {
+      posted.current = false;
+      setStartError(cause instanceof Error ? cause.message : "The opens never reached the warehouse.");
+    });
+  }, [connectionStatus, opens, opensRun, sessionId]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -912,6 +971,37 @@ function LiveSession({
             </div>
           ) : null}
 
+          {opens ? (
+            <div className="prompt approval">
+              <h2>The warehouse bills per write.</h2>
+              <p>
+                One hundred and twenty people open the card, in about two
+                seconds. Batching waits for 50 opens, or five seconds, then
+                writes the stack in one bill. Without it, every peek is its
+                own bill.
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  className={opensRun === "opens-120" ? "primary" : "choice"}
+                  disabled={connectionStatus !== "open"}
+                  onClick={() => onOpensRun("opens-120")}
+                >
+                  Stack them, then bill
+                </button>
+                <button
+                  type="button"
+                  className={opensRun === "opens-120-before" ? "primary" : "choice"}
+                  disabled={connectionStatus !== "open"}
+                  onClick={() => onOpensRun("opens-120-before")}
+                >
+                  Bill every open
+                </button>
+              </div>
+              <WarehouseLedger entries={entries} />
+            </div>
+          ) : null}
+
           {canClean ? (
             <div className="actions">
               <button
@@ -926,7 +1016,7 @@ function LiveSession({
             </div>
           ) : null}
 
-          {bulk || priority ? null : entries.length === 0 ? (
+          {bulk || priority || opens ? null : entries.length === 0 ? (
             <p className="empty">
               {connectionStatus === "open"
                 ? "Dave is clearing his throat."
@@ -1090,6 +1180,27 @@ function badgeClass(primitive: TimelineEntry["primitive"]): string {
     default:
       return "";
   }
+}
+
+function WarehouseLedger({ entries }: { entries: TimelineEntry[] }) {
+  const writes = entries
+    .filter((entry) => entry.id.startsWith("warehouse-"))
+    .map((entry) => Number(entry.id.split("-")[1]) || 0);
+  const rows = writes.reduce((sum, count) => sum + count, 0);
+  return (
+    <div>
+      <p className="note" data-warehouse-writes={writes.length} data-warehouse-rows={rows}>
+        {writes.length} billed {writes.length === 1 ? "write" : "writes"}. {rows} opens recorded.
+      </p>
+      <ol className="ledger">
+        {writes.map((count, index) => (
+          <li key={`${count}-${index}`}>
+            {index + 1}. {count} {count === 1 ? "row" : "rows"}, billed 1 write
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 }
 
 function QueueLedger({ entries }: { entries: TimelineEntry[] }) {

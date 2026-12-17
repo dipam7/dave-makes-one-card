@@ -194,6 +194,22 @@ export async function notifySender(
   });
 }
 
+const warehouseCalls = new Map<string, number>();
+
+/**
+ * Local stand-in for the course's `insertRows`. Same log line: one billed
+ * write per call, whatever the row count. The counter is the call number in
+ * that log. It is process-local, like the image bucket.
+ */
+export async function insertRows(table: string, rows: object[]): Promise<{ inserted: number }> {
+  const call = (warehouseCalls.get(table) ?? 0) + 1;
+  warehouseCalls.set(table, call);
+  await sleep(200);
+  const count = rows.length === 1 ? "1 row" : `${rows.length} rows`;
+  console.log(`[warehouse] insertRows ${table} ${count}, billed 1 write (call #${call})`);
+  return { inserted: rows.length };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
