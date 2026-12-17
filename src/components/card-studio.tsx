@@ -976,9 +976,9 @@ function LiveSession({
               <h2>The warehouse bills per write.</h2>
               <p>
                 One hundred and twenty people open the card, in about two
-                seconds. Batching waits for 50 opens, or five seconds, then
-                writes the stack in one bill. Without it, every peek is its
-                own bill.
+                seconds. Batching waits for 5 opens, or five seconds, then
+                writes that stack in one bill: about 24 bills. Without it,
+                every peek is its own bill.
               </p>
               <div className="actions">
                 <button
