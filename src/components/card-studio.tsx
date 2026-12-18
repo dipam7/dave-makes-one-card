@@ -4,6 +4,22 @@ import { useRealtime } from "inngest/react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cardChannel, type TimelineEntry } from "@/inngest/channel";
+import {
+  BatchMeter,
+  EnvelopeGrid,
+  InkGauge,
+  LaneChart,
+  LoveChart,
+  PrimitiveStrip,
+  QueueStrip,
+  ReactionGrid,
+  StoryStage,
+  StoryStrip,
+  TypingChart,
+  keepsakeSeal,
+  litPrimitives,
+  storyChapter,
+} from "@/components/studio-visuals";
 import { GREETING_DRAFTS, type GreetingDraft } from "@/lib/greeting-drafts";
 
 const TOPICS = ["timeline"] as const;
@@ -264,6 +280,8 @@ function Lobby({
         <Meter label="Hours wasted" value="0" hint="Dave-hours, not yours" />
         <ProgressMeter progress={0} />
       </div>
+      <StoryStrip />
+      <PrimitiveStrip lit={new Set()} />
       <div className="stage">
         <Stationery progress={0} cardLine="" imageUrl="" done={false} mailed={false} seal={undefined} />
         <div>
@@ -679,6 +697,33 @@ function LiveSession({
         />
         <ProgressMeter progress={counters.progress} />
       </div>
+      <PrimitiveStrip
+        lit={litPrimitives({
+          entries,
+          lanesDone: lanes && laneRows.length >= 21,
+          inkDone: ink && rateDelivered > 0 && (rateDelivered >= 15 || rateLimited > 0),
+          typingDone: typing && previewRows.length > 0,
+          bulkDone: bulk && entries.some((entry) => entry.detail.includes("delivered to friend50@")),
+          priorityDone: priority && entries.filter((entry) => entry.id.startsWith("line-")).length >= 22,
+          opensDone: opens && entries.filter((entry) => entry.id.startsWith("warehouse-")).reduce((sum, entry) => sum + (Number(entry.id.split("-")[1]) || 0), 0) >= 120,
+          toneDone: tone && entries.filter((entry) => entry.id.startsWith("tone-react-") && !entry.id.endsWith("-quiet")).length >= 40,
+        })}
+      />
+      {lanes || ink || typing || bulk || priority || opens || tone ? null : (
+        <StoryStage
+          chapter={storyChapter({
+            phase: latest?.phase,
+            seal,
+            mailed,
+            awaitingJury,
+            awaitingWalkout,
+            awaitingApproval,
+            holdingForDelivery,
+            imageUrl,
+          })}
+          seal={keepsakeSeal({ seal, mailed, awaitingApproval, holdingForDelivery })}
+        />
+      )}
       <p className="sr-only" aria-live="polite">
         {latest
           ? `${latest.title} Hour ${latest.daveHours}. Card ${counters.progress} percent.`
@@ -874,6 +919,10 @@ function LiveSession({
               ) : burstSent ? (
                 <p className="note">The pile is in. Grandma&apos;s card has not been mailed yet.</p>
               ) : null}
+              <LaneChart
+                mailed={laneRows.map((entry) => entry.id.replace("lane-", ""))}
+                rank={grandmaPosition}
+              />
               {burstError ? <p className="error">{burstError}</p> : null}
             </div>
           ) : null}
@@ -907,6 +956,7 @@ function LiveSession({
               <p className="note" data-rate-rendered={rateRendered} data-rate-limited={rateLimited} data-rate-delivered={rateDelivered}>
                 Drew {rateRendered}. 429s {rateLimited}. Delivered {rateDelivered}.
               </p>
+              <InkGauge rendered={rateRendered} limited={rateLimited} delivered={rateDelivered} />
               {rushError ? <p className="error">{rushError}</p> : null}
             </div>
           ) : null}
@@ -972,6 +1022,7 @@ function LiveSession({
                 Bills {previewRows.length}.
                 {previewRows.length > 0 ? ` Last: ${previewRows[previewRows.length - 1]?.detail}` : ""}
               </p>
+              <TypingChart bills={previewRows.length} scenario={typeScenario} />
               {typeError ? <p className="error">{typeError}</p> : null}
             </div>
           ) : null}
@@ -1341,6 +1392,11 @@ function ToneDesk({
         {warm.length}, loved {warmLoved}
         {warm.length > 0 ? ` (${Math.round((warmLoved / warm.length) * 100)}%)` : ""}.
       </p>
+      <LoveChart
+        classicPct={classic.length > 0 ? Math.round((classicLoved / classic.length) * 100) : 0}
+        warmPct={warm.length > 0 ? Math.round((warmLoved / warm.length) * 100) : 0}
+      />
+      <ReactionGrid cards={cards} />
       <ol className="ledger">
         {cards.map((card) => (
           <li key={card.cardId}>
@@ -1403,6 +1459,7 @@ function WarehouseLedger({ entries }: { entries: TimelineEntry[] }) {
       <p className="note" data-warehouse-writes={writes.length} data-warehouse-rows={rows}>
         {writes.length} billed {writes.length === 1 ? "write" : "writes"}. {rows} opens recorded.
       </p>
+      <BatchMeter writes={writes.length} rows={rows} />
       <ol className="ledger">
         {writes.map((count, index) => (
           <li key={`${count}-${index}`}>
@@ -1429,6 +1486,7 @@ function QueueLedger({ entries }: { entries: TimelineEntry[] }) {
       <p className="note" data-p1-position={p1} data-p2-position={p2} data-line-total={order.length}>
         {order.length} mailed. p1 is #{p1 || "—"}. p2 is #{p2 || "—"}.
       </p>
+      <QueueStrip order={order} />
       <ol className="ledger">
         {order.map((id, index) => (
           <li key={`${id}-${index}`} className={id === "p1" || id === "p2" ? "double" : undefined}>
@@ -1457,6 +1515,7 @@ function FriendLedger({ entries }: { entries: TimelineEntry[] }) {
       <p className="note" data-bulk-delivered={delivered} data-bulk-twice={twice}>
         {delivered} of 50 friends got the card. {twice} got it twice.
       </p>
+      <EnvelopeGrid counts={counts} />
       <ol className="ledger">
         {friends.map((friend) => {
           const times = counts.get(friend) ?? 0;
