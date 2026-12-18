@@ -194,6 +194,40 @@ export async function notifySender(
   });
 }
 
+const LOVE_RATE: Record<string, number> = { warm: 0.7, classic: 0.4 };
+
+/** FNV-1a, from the course's `packages/shared/src/fakes/seed.ts`. */
+function hashString(input: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < input.length; index += 1) {
+    hash ^= input.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/** mulberry32, from the course's `packages/shared/src/fakes/seed.ts`. */
+function seededRandom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Day 12, from `packages/shared/src/fakes/reactions.ts`.
+ * Same card and variant always get the same answer. Warm is loved about
+ * 70% of the time, classic about 40%.
+ */
+export function simulateReaction(cardId: string, variant: string): boolean {
+  const loved = seededRandom(hashString(`${cardId}:${variant}`))() < (LOVE_RATE[variant] ?? 0.5);
+  console.log(`[reactions] simulateReaction ${cardId} ${variant} ${loved ? "loved" : "meh"}`);
+  return loved;
+}
+
 const warehouseCalls = new Map<string, number>();
 
 /**

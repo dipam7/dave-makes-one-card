@@ -26,12 +26,18 @@ export function CardStudio() {
   const [priorityRun, setPriorityRun] = useState<
     "pro-arrives-late" | "pro-arrives-late-before" | null
   >(null);
-  const [opens, setOpens] = useState(!bulkLink && !priorityLink && params.get("opens") === "1");
+  const opensLink = !bulkLink && !priorityLink && params.get("opens") === "1";
+  const [opens, setOpens] = useState(opensLink);
   const [opensRun, setOpensRun] = useState<"opens-120" | "opens-120-before" | null>(null);
+  const [tone, setTone] = useState(!bulkLink && !priorityLink && !opensLink && params.get("tone") === "1");
+  const [toneRun, setToneRun] = useState<"experiment-40" | null>(null);
 
   useEffect(() => {
     const open =
-      params.get("bulk") === "1" || params.get("priority") === "1" || params.get("opens") === "1";
+      params.get("bulk") === "1" ||
+      params.get("priority") === "1" ||
+      params.get("opens") === "1" ||
+      params.get("tone") === "1";
     if (!open) return;
     const timer = window.setTimeout(() => {
       setSessionId((current) => current ?? crypto.randomUUID());
@@ -86,6 +92,12 @@ export function CardStudio() {
               setOpensRun(scenario);
               setSessionId(crypto.randomUUID());
             }}
+            tone={tone}
+            toneRun={toneRun}
+            onToneRun={(scenario) => {
+              setToneRun(scenario);
+              setSessionId(crypto.randomUUID());
+            }}
             onReset={() => setSessionId(null)}
           />
         ) : (
@@ -102,6 +114,8 @@ export function CardStudio() {
               setPriorityRun(null);
               setOpens(false);
               setOpensRun(null);
+              setTone(false);
+              setToneRun(null);
               setSessionId(crypto.randomUUID());
             }}
             onLanes={() => {
@@ -114,6 +128,8 @@ export function CardStudio() {
               setPriorityRun(null);
               setOpens(false);
               setOpensRun(null);
+              setTone(false);
+              setToneRun(null);
               setSessionId(crypto.randomUUID());
             }}
             onInk={() => {
@@ -126,6 +142,8 @@ export function CardStudio() {
               setPriorityRun(null);
               setOpens(false);
               setOpensRun(null);
+              setTone(false);
+              setToneRun(null);
               setSessionId(crypto.randomUUID());
             }}
             onTyping={() => {
@@ -138,6 +156,8 @@ export function CardStudio() {
               setPriorityRun(null);
               setOpens(false);
               setOpensRun(null);
+              setTone(false);
+              setToneRun(null);
               setSessionId(crypto.randomUUID());
             }}
             onBulk={() => {
@@ -150,6 +170,8 @@ export function CardStudio() {
               setPriorityRun(null);
               setOpens(false);
               setOpensRun(null);
+              setTone(false);
+              setToneRun(null);
               setSessionId(crypto.randomUUID());
             }}
             onPriority={() => {
@@ -162,6 +184,8 @@ export function CardStudio() {
               setPriorityRun(null);
               setOpens(false);
               setOpensRun(null);
+              setTone(false);
+              setToneRun(null);
               setSessionId(crypto.randomUUID());
             }}
             onOpens={() => {
@@ -174,6 +198,22 @@ export function CardStudio() {
               setPriorityRun(null);
               setOpens(true);
               setOpensRun(null);
+              setTone(false);
+              setToneRun(null);
+              setSessionId(crypto.randomUUID());
+            }}
+            onTone={() => {
+              setLanes(false);
+              setInk(false);
+              setTyping(false);
+              setBulk(false);
+              setBulkRun(null);
+              setPriority(false);
+              setPriorityRun(null);
+              setOpens(false);
+              setOpensRun(null);
+              setTone(true);
+              setToneRun(null);
               setSessionId(crypto.randomUUID());
             }}
           />
@@ -193,6 +233,7 @@ function Lobby({
   onBulk,
   onPriority,
   onOpens,
+  onTone,
 }: {
   sabotage: boolean;
   grinch: boolean;
@@ -203,6 +244,7 @@ function Lobby({
   onBulk: () => void;
   onPriority: () => void;
   onOpens: () => void;
+  onTone: () => void;
 }) {
   return (
     <section className="sheet">
@@ -252,6 +294,9 @@ function Lobby({
             <button type="button" className="choice" onClick={onOpens}>
               Count the card opens
             </button>
+            <button type="button" className="choice" onClick={onTone}>
+              See which prompt they love
+            </button>
           </div>
         </div>
       </div>
@@ -275,6 +320,9 @@ function LiveSession({
   opens,
   opensRun,
   onOpensRun,
+  tone,
+  toneRun,
+  onToneRun,
   onReset,
 }: {
   sessionId: string;
@@ -292,6 +340,9 @@ function LiveSession({
   opens: boolean;
   opensRun: "opens-120" | "opens-120-before" | null;
   onOpensRun: (scenario: "opens-120" | "opens-120-before") => void;
+  tone: boolean;
+  toneRun: "experiment-40" | null;
+  onToneRun: (scenario: "experiment-40") => void;
   onReset: () => void;
 }) {
   const posted = useRef(false);
@@ -364,7 +415,7 @@ function LiveSession({
   const previewRows = entries.filter((entry) => entry.id.startsWith("preview-"));
 
   useEffect(() => {
-    if (lanes || ink || typing || bulk || priority || opens) return;
+    if (lanes || ink || typing || bulk || priority || opens || tone) return;
     if (connectionStatus !== "open" || posted.current) return;
     posted.current = true;
 
@@ -385,7 +436,7 @@ function LiveSession({
         posted.current = false;
         setStartError("Dave could not reach the workshop.");
       });
-  }, [bulk, connectionStatus, grinch, ink, lanes, opens, priority, sabotage, sessionId, typing]);
+  }, [bulk, connectionStatus, grinch, ink, lanes, opens, priority, sabotage, sessionId, tone, typing]);
 
   useEffect(() => {
     if (!bulk || !bulkRun) return;
@@ -428,6 +479,20 @@ function LiveSession({
       setStartError(cause instanceof Error ? cause.message : "The opens never reached the warehouse.");
     });
   }, [connectionStatus, opens, opensRun, sessionId]);
+
+  useEffect(() => {
+    if (!tone || !toneRun) return;
+    if (connectionStatus !== "open" || posted.current) return;
+    posted.current = true;
+    void postCard(
+      "/api/card/tone",
+      { sessionId, scenario: toneRun },
+      "The experiment did not start.",
+    ).catch((cause: unknown) => {
+      posted.current = false;
+      setStartError(cause instanceof Error ? cause.message : "The experiment did not start.");
+    });
+  }, [connectionStatus, sessionId, tone, toneRun]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -1002,6 +1067,33 @@ function LiveSession({
             </div>
           ) : null}
 
+          {tone ? (
+            <ToneDesk
+              entries={entries}
+              connectionStatus={connectionStatus}
+              ran={toneRun === "experiment-40"}
+              onRun={() => onToneRun("experiment-40")}
+              onReact={(cardId, loved) => {
+                void postCard(
+                  "/api/card/tone",
+                  { sessionId, cardId, loved },
+                  "The reaction did not land.",
+                ).catch((cause: unknown) => {
+                  setStartError(cause instanceof Error ? cause.message : "The reaction did not land.");
+                });
+              }}
+              onSimulate={(reactions) => {
+                void postCard(
+                  "/api/card/tone",
+                  { sessionId, reactions },
+                  "The reactions did not land.",
+                ).catch((cause: unknown) => {
+                  setStartError(cause instanceof Error ? cause.message : "The reactions did not land.");
+                });
+              }}
+            />
+          ) : null}
+
           {canClean ? (
             <div className="actions">
               <button
@@ -1016,7 +1108,7 @@ function LiveSession({
             </div>
           ) : null}
 
-          {bulk || priority || opens ? null : entries.length === 0 ? (
+          {bulk || priority || opens || tone ? null : entries.length === 0 ? (
             <p className="empty">
               {connectionStatus === "open"
                 ? "Dave is clearing his throat."
@@ -1182,6 +1274,125 @@ function badgeClass(primitive: TimelineEntry["primitive"]): string {
   }
 }
 
+function ToneDesk({
+  entries,
+  connectionStatus,
+  ran,
+  onRun,
+  onReact,
+  onSimulate,
+}: {
+  entries: TimelineEntry[];
+  connectionStatus: string;
+  ran: boolean;
+  onRun: () => void;
+  onReact: (cardId: string, loved: boolean) => void;
+  onSimulate: (reactions: { cardId: string; variant: "classic" | "warm" }[]) => void;
+}) {
+  const cards = useMemo(() => readTone(entries), [entries]);
+  const scheduled = useRef(false);
+  const classic = cards.filter((card) => card.variant === "classic");
+  const warm = cards.filter((card) => card.variant === "warm");
+  const classicLoved = classic.filter((card) => card.reaction === "loved").length;
+  const warmLoved = warm.filter((card) => card.reaction === "loved").length;
+  const reactions = cards.filter((card) => card.reaction === "loved" || card.reaction === "meh").length;
+
+  useEffect(() => {
+    if (scheduled.current || cards.length < 40) return;
+    const pending = cards.filter((card) => card.reaction === null);
+    if (pending.length === 0) return;
+    scheduled.current = true;
+    window.setTimeout(() => {
+      onSimulate(pending.map((card) => ({ cardId: card.cardId, variant: card.variant })));
+    }, 2000);
+  }, [cards, onSimulate]);
+
+  return (
+    <div className="prompt approval">
+      <h2>Two prompts, one question.</h2>
+      <p>
+        Dave rewrote the card to sound warmer and shipped it. Nobody wrote down
+        which prompt each person got, so a smile later could not be credited.
+        This time the two prompts split the pile, and each reaction scores the
+        prompt that wrote the card. Warm is loved about 70% of the time here.
+        Classic, about 40%.
+      </p>
+      <div className="actions">
+        <button
+          type="button"
+          className={ran ? "primary" : "choice"}
+          disabled={connectionStatus !== "open"}
+          onClick={onRun}
+        >
+          Send forty cards
+        </button>
+      </div>
+      <p
+        className="note"
+        data-tone-delivered={cards.length}
+        data-tone-classic={classic.length}
+        data-tone-warm={warm.length}
+        data-tone-classic-loved={classicLoved}
+        data-tone-warm-loved={warmLoved}
+        data-tone-reactions={reactions}
+      >
+        {cards.length} delivered. Classic {classic.length}, loved {classicLoved}
+        {classic.length > 0 ? ` (${Math.round((classicLoved / classic.length) * 100)}%)` : ""}. Warm{" "}
+        {warm.length}, loved {warmLoved}
+        {warm.length > 0 ? ` (${Math.round((warmLoved / warm.length) * 100)}%)` : ""}.
+      </p>
+      <ol className="ledger">
+        {cards.map((card) => (
+          <li key={card.cardId}>
+            {card.cardId} {card.variant}
+            {card.reaction === "loved" ? " loved it" : card.reaction === "meh" ? " shrugged" : " waiting"}
+            {card.reaction === null ? (
+              <>
+                {" "}
+                <button type="button" className="choice" onClick={() => onReact(card.cardId, true)}>
+                  Loved it
+                </button>
+                <button type="button" className="choice" onClick={() => onReact(card.cardId, false)}>
+                  Meh
+                </button>
+              </>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function readTone(entries: TimelineEntry[]): {
+  cardId: string;
+  variant: "classic" | "warm";
+  reaction: "loved" | "meh" | "quiet" | null;
+}[] {
+  const byId = new Map<
+    string,
+    { cardId: string; variant: "classic" | "warm"; reaction: "loved" | "meh" | "quiet" | null }
+  >();
+  for (const entry of entries) {
+    const served = /^tone-(c\d+)-(classic|warm)$/.exec(entry.id);
+    if (served) {
+      const cardId = served[1] ?? "";
+      const variant = served[2] === "warm" ? "warm" : "classic";
+      const existing = byId.get(cardId);
+      byId.set(cardId, { cardId, variant, reaction: existing?.reaction ?? null });
+    }
+    const reacted = /^tone-react-(c\d+)-(loved|meh|quiet)$/.exec(entry.id);
+    if (reacted) {
+      const cardId = reacted[1] ?? "";
+      const reaction = reacted[2] === "loved" || reacted[2] === "meh" || reacted[2] === "quiet" ? reacted[2] : null;
+      const existing = byId.get(cardId);
+      if (existing) existing.reaction = reaction;
+      else byId.set(cardId, { cardId, variant: "classic", reaction });
+    }
+  }
+  return [...byId.values()].sort((left, right) => Number(left.cardId.slice(1)) - Number(right.cardId.slice(1)));
+}
+
 function WarehouseLedger({ entries }: { entries: TimelineEntry[] }) {
   const writes = entries
     .filter((entry) => entry.id.startsWith("warehouse-"))
@@ -1282,7 +1493,7 @@ function greetingRequest(sessionId: string, draft: string, hoursWasted: number) 
 
 async function postCard(
   path: string,
-  body: Record<string, string | number>,
+  body: Record<string, unknown>,
   fallback: string,
 ): Promise<void> {
   const response = await fetch(path, {
