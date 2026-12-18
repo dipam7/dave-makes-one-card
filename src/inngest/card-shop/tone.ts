@@ -17,8 +17,9 @@ import { isSessionId } from "@/lib/session";
  * `card/reacted` are theirs. The publishes are the timeline.
  *
  * The course source defaults the reaction wait to "7d". Their experiment-40
- * scenario sets REACTION_TTL=60s. Unset here, the demo uses that 60s window
- * so a missed reaction still finishes while someone is watching.
+ * scenario sets REACTION_TTL=60s. Unset here, the demo waits 90s so the
+ * UI can resend a missed reaction at 6s, 8s, and 16s before the scorer
+ * gives up.
  */
 const reactionSchema = z.object({
   cardId: z.string(),
@@ -32,7 +33,7 @@ export const reactionScorer = createScorer(
   async ({ event, step }) => {
     const reaction = await step.waitForEvent("wait-for-reaction", {
       event: cardReacted,
-      timeout: process.env.REACTION_TTL ?? "60s",
+      timeout: process.env.REACTION_TTL ?? "90s",
       match: "data.cardId",
     });
     if (reaction === null) {
