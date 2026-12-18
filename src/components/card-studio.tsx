@@ -1341,7 +1341,8 @@ function ToneDesk({
   onSimulate: (reactions: { cardId: string; variant: "classic" | "warm" }[]) => void;
 }) {
   const cards = useMemo(() => readTone(entries), [entries]);
-  const scheduled = useRef(false);
+  const cardsRef = useRef(cards);
+  const simulateRef = useRef(onSimulate);
   const classic = cards.filter((card) => card.variant === "classic");
   const warm = cards.filter((card) => card.variant === "warm");
   const classicLoved = classic.filter((card) => card.reaction === "loved").length;
@@ -1349,14 +1350,27 @@ function ToneDesk({
   const reactions = cards.filter((card) => card.reaction === "loved" || card.reaction === "meh").length;
 
   useEffect(() => {
-    if (scheduled.current || cards.length < 40) return;
-    const pending = cards.filter((card) => card.reaction === null);
-    if (pending.length === 0) return;
-    scheduled.current = true;
-    window.setTimeout(() => {
-      onSimulate(pending.map((card) => ({ cardId: card.cardId, variant: card.variant })));
-    }, 2000);
+    cardsRef.current = cards;
+    simulateRef.current = onSimulate;
   }, [cards, onSimulate]);
+
+  useEffect(() => {
+    if (!ran || cards.length < 40) return;
+    // Cloud scorers can still be spinning up when the fortieth card is delivered.
+    // The first pass waits 6s. Passes at 8s and 16s resend only cards still waiting.
+    const timers = [6000, 8000, 16000].map((delay) =>
+      window.setTimeout(() => {
+        const pending = cardsRef.current.filter((card) => card.reaction === null);
+        if (pending.length === 0) return;
+        simulateRef.current(
+          pending.map((card) => ({ cardId: card.cardId, variant: card.variant })),
+        );
+      }, delay),
+    );
+    return () => {
+      for (const timer of timers) window.clearTimeout(timer);
+    };
+  }, [cards.length, ran]);
 
   return (
     <div className="prompt approval">
