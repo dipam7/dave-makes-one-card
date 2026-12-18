@@ -13,6 +13,7 @@ import {
 import { deliverCard, sendToEveryone, sendToEveryoneBefore } from "@/inngest/card-shop/fanout";
 import { createCardBefore, createCardLane } from "@/inngest/card-shop/lanes";
 import { recordOpens, recordOpensBefore } from "@/inngest/card-shop/opens";
+import { createCardTone, reactionScorer } from "@/inngest/card-shop/tone";
 import { createCardPriority, createCardPriorityBefore } from "@/inngest/card-shop/priority";
 import { regeneratePreview, regeneratePreviewBefore } from "@/inngest/card-shop/preview";
 import { createCardRate, createCardRateBefore, renderCardImageBefore } from "@/inngest/card-shop/rate";
@@ -46,6 +47,8 @@ export const functions = [
   createCardPriorityBefore,
   recordOpens,
   recordOpensBefore,
+  createCardTone,
+  reactionScorer,
   daveVPenCo,
   oilPortrait,
   printShop,

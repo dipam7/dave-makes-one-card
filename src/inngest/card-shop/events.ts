@@ -177,6 +177,33 @@ export const cardOpenedBefore = eventType("card/opened.before", {
   schema: staticSchema<CardOpen>(),
 });
 
+/**
+ * Day 12, from `days/12-measure-what-works/src/events.ts`.
+ * Their request event is `card/requested`, already used by Days 1–5, so this
+ * burst is `card/tone.requested`. `card/reacted` was free. `sessionId` is
+ * only for the timeline.
+ */
+export type ToneCard = {
+  cardId: string;
+  prompt: string;
+  to: string;
+  sessionId?: string;
+};
+
+export const cardToneRequested = eventType("card/tone.requested", {
+  schema: staticSchema<ToneCard>(),
+});
+
+export type CardReaction = {
+  cardId: string;
+  loved: boolean;
+  sessionId?: string;
+};
+
+export const cardReacted = eventType("card/reacted", {
+  schema: staticSchema<CardReaction>(),
+});
+
 /** Day 3 invoke payload, from `days/03-split-the-work/src/events.ts`. */
 export const invokedWithText = invoke(
   staticSchema<{
